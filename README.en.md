@@ -50,6 +50,18 @@ This project is a **fork of [yhm080315-sudo/dsh-android](https://github.com/yhm0
 - **Added by this fork**: `SplashView` (launch animation), `SessionFilesBridge` (session file panel), `WebContract` (page contract), `app/assets/ui-default.js` / `ui-default.css` (mobile UI rework), splash fonts and artwork, the `dsh-deephand-preview` plugin, and the sherpa-onnx speech runtime plus the `dsh-speech-sherpa` plugin
 - **Modified by this fork**: `MainActivity` (+35 KB), `NodeServer` (+3 KB), `patches/apply-payload-patches.sh` (+3.5 KB), `scripts/build-app.sh`
 - **Version comparison**: this repo's `VERSION` is **1.0.24 / embedded DSH 0.2.1-rc.2**; upstream has released **v1.0.26 / DSH 0.2.2-rc.5**, so this fork is based on an earlier upstream version
+
+**Version policy (not tracking upstream)**
+
+This project is developed from upstream DSH Android **v1.0.24**. To keep the current Android runtime environment and porting approach stable, it **does not proactively sync later upstream releases**. Necessary security fixes and compatibility fixes are pulled in selectively, case by case.
+
+What that means:
+
+- **No version tracking**: changes from upstream v1.0.25 and v1.0.26 are not merged automatically; the embedded DSH stays at 0.2.1-rc.2
+- **Selective adoption**: when a security issue or a device-reproduced compatibility problem appears, the corresponding fix is evaluated and merged on its own
+- **Divergence accumulates**: the gap with upstream grows over time; treat this repository and upstream as two distinct distributions, not interchangeable ones
+- **Want the newest**: use the upstream repository's releases. This repository is positioned as "a stable branch off v1.0.24 plus this fork's UI and speech work"
+
 - **Upstream has, this repo does not**: the `dsh-attachment-maintenance` plugin; upstream ships `dsh-speech-sherpa` 0.1.2 while this repo ships 0.1.1
 
 MIT requires retaining the original copyright notice: the `Copyright (c) 2026 DSH for Android contributors` line in `LICENSE` matches upstream and is unchanged. Upstream author and repository are credited in §14.

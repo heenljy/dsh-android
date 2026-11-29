@@ -50,6 +50,18 @@
 - **本 fork 新增**：`SplashView`（启动动画）、`SessionFilesBridge`（会话文件面板）、`WebContract`（页面契约）、`app/assets/ui-default.js` / `ui-default.css`（移动端 UI 改造）、启动动画字体与图片、`dsh-deephand-preview` 插件、sherpa-onnx 语音运行时与 `dsh-speech-sherpa` 插件
 - **本 fork 修改**：`MainActivity`（+35 KB）、`NodeServer`（+3 KB）、`patches/apply-payload-patches.sh`（+3.5 KB）、`scripts/build-app.sh`
 - **版本对照**：本仓库 `VERSION` 为 **1.0.24 / 内嵌 DSH 0.2.1-rc.2**；上游已发布到 **v1.0.26 / DSH 0.2.2-rc.5**，即本 fork 基于较早的上游版本
+
+**版本策略（不追上游）**
+
+本项目基于上游 DSH Android **v1.0.24** 开发。为保持当前 Android 运行环境及移植方案的稳定性，**暂不主动同步上游后续版本**。必要的安全修复和兼容性修复将根据实际情况选择性引入。
+
+具体含义：
+
+- **不追版本**：上游 v1.0.25、v1.0.26 的变更不会自动合入；本仓库的内嵌 DSH 固定为 0.2.1-rc.2
+- **选择性引入**：出现安全漏洞或已在真机复现的兼容性问题时，会单独评估并合入对应修复
+- **差异会累积**：与上游的分歧随时间增大，不建议把本仓库与上游当作可互换的两个发行版
+- **想跟新版**：直接用上游仓库的发行版；本仓库的定位是「基于 v1.0.24 的稳定分支 + 本 fork 的界面与语音改造」
+
 - **上游有、本仓库没有**：`dsh-attachment-maintenance` 插件；上游的 `dsh-speech-sherpa` 为 0.1.2，本仓库为 0.1.1
 
 MIT 要求保留原版权声明：`LICENSE` 中的 `Copyright (c) 2026 DSH for Android contributors` 与上游一致，未做修改。上游作者与仓库见第 14 节致谢。
