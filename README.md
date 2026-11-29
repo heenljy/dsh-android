@@ -36,10 +36,23 @@
 |---|---|---|
 | DSH 本体（agent、会话、工具、Web UI） | 上游 DeepSeek，MIT | 原样内嵌，不改其产品功能 |
 | Node / bash / coreutils 等运行时 | Termux 构建，各自许可 | 原样内嵌 |
-| **Android 移植与封装** | **本项目** | `app/`（Java）、`scripts/`（构建链）、`patches/`（平台适配补丁）、`tools/` |
+| Android 移植与封装（基础） | **[yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android)**，MIT | 14 个 Java 类、`docs/PITFALLS.md`、`docs/SHIZUKU.md`、`THIRD-PARTY.md`，本仓库逐字沿用 |
+| **本 fork 的新增与改动** | **本仓库维护者** | 见下方「与上游的关系」 |
 | 手机端界面布局、识屏操作等插件 | 第三方或本项目，见第 13 节 | 随载荷分发，源码不在本仓库 |
 
 > 本项目**不重新实现** DSH 的 agent、会话管理或工具系统，也不把这些上游能力算作本项目的贡献。
+
+**与上游的关系（fork）**
+
+本项目是 **[yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）的 fork**（分叉），不是从零开始的项目。
+
+- **上游**：最初的 DSH-for-Android 打包方案，14 个 Java 类与 `docs/PITFALLS.md`、`docs/SHIZUKU.md`、`THIRD-PARTY.md` 均来自上游，本仓库**逐字沿用**
+- **本 fork 新增**：`SplashView`（启动动画）、`SessionFilesBridge`（会话文件面板）、`WebContract`（页面契约）、`app/assets/ui-default.js` / `ui-default.css`（移动端 UI 改造）、启动动画字体与图片、`dsh-deephand-preview` 插件、sherpa-onnx 语音运行时与 `dsh-speech-sherpa` 插件
+- **本 fork 修改**：`MainActivity`（+35 KB）、`NodeServer`（+3 KB）、`patches/apply-payload-patches.sh`（+3.5 KB）、`scripts/build-app.sh`
+- **版本对照**：本仓库 `VERSION` 为 **1.0.24 / 内嵌 DSH 0.2.1-rc.2**；上游已发布到 **v1.0.26 / DSH 0.2.2-rc.5**，即本 fork 基于较早的上游版本
+- **上游有、本仓库没有**：`dsh-attachment-maintenance` 插件；上游的 `dsh-speech-sherpa` 为 0.1.2，本仓库为 0.1.1
+
+MIT 要求保留原版权声明：`LICENSE` 中的 `Copyright (c) 2026 DSH for Android contributors` 与上游一致，未做修改。上游作者与仓库见第 14 节致谢。
 
 ---
 
@@ -253,7 +266,7 @@ Android 10+ 的 W^X 禁止应用执行自己写出来的文件，而本方案正
 
 ### 平台坑清单
 
-**这是本项目最有价值的部分**，完整版见 **[docs/PITFALLS.md](docs/PITFALLS.md)**（含现象、根因、验证方式与修法）：
+**这是整条技术路线最有价值的部分，由上游整理、本仓库沿用以保持单一事实来源**，完整版见 **[docs/PITFALLS.md](docs/PITFALLS.md)**（含现象、根因、验证方式与修法）：
 
 - glibc / musl / bionic 的 seccomp 差异（含 `tsys.bin` 系统调用排查工具）
 - `flock` 不被支持 → 单进程环境下的正确降级
@@ -360,7 +373,7 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 
 - [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) —— 被移植的上游本体（MIT）
 - [Termux](https://termux.dev) —— 提供了唯一能在 Android 应用沙箱内存活的 bionic 运行时
-- [dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）—— 本项目的上游：最初的 DSH-for-Android 打包方案，早期版本也在该仓库发布；`dsh-screen-operate` 0.1.4 基线同样源自它分发的载荷
+- **[yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）—— 本项目的上游，本项目是它的 fork**：最初的 DSH-for-Android 打包方案；本仓库的 14 个 Java 类与 `PITFALLS.md` / `SHIZUKU.md` / `THIRD-PARTY.md` 均来自这里；`dsh-screen-operate` 0.1.4 基线同样源自它分发的载荷
 - [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile)（作者 mexiaosh，MIT）—— 手机端界面适配
 - [Shizuku](https://shizuku.rikka.app)（Apache-2.0）—— 免 root 的 shell 通道
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) —— 本机语音识别运行时

@@ -36,10 +36,23 @@ This project:
 |---|---|---|
 | DSH itself (agent, sessions, tools, web UI) | Upstream DeepSeek, MIT | Embedded as-is; its product features are unchanged |
 | Node / bash / coreutils runtime | Termux builds, respective licenses | Embedded as-is |
-| **Android port and packaging** | **This project** | `app/` (Java), `scripts/`, `patches/`, `tools/` |
+| Android port and packaging (basis) | **[yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android)**, MIT | 14 Java classes, `docs/PITFALLS.md`, `docs/SHIZUKU.md`, `THIRD-PARTY.md` — carried over verbatim |
+| **Additions and changes in this fork** | **This repository's maintainer** | See "Relationship to upstream" below |
 | Mobile layout / screen-operation plugins | Third party or this project, see §13 | Shipped in the payload; source not in this repository |
 
 > This project does **not** reimplement DSH's agent, session management, or tool system, and does not claim those upstream capabilities as its own contribution.
+
+**Relationship to upstream (this is a fork)**
+
+This project is a **fork of [yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android) (MIT)**, not a from-scratch project.
+
+- **Upstream**: the original DSH-for-Android packaging work. Its 14 Java classes and `docs/PITFALLS.md`, `docs/SHIZUKU.md`, `THIRD-PARTY.md` are upstream's and are **carried over verbatim** here
+- **Added by this fork**: `SplashView` (launch animation), `SessionFilesBridge` (session file panel), `WebContract` (page contract), `app/assets/ui-default.js` / `ui-default.css` (mobile UI rework), splash fonts and artwork, the `dsh-deephand-preview` plugin, and the sherpa-onnx speech runtime plus the `dsh-speech-sherpa` plugin
+- **Modified by this fork**: `MainActivity` (+35 KB), `NodeServer` (+3 KB), `patches/apply-payload-patches.sh` (+3.5 KB), `scripts/build-app.sh`
+- **Version comparison**: this repo's `VERSION` is **1.0.24 / embedded DSH 0.2.1-rc.2**; upstream has released **v1.0.26 / DSH 0.2.2-rc.5**, so this fork is based on an earlier upstream version
+- **Upstream has, this repo does not**: the `dsh-attachment-maintenance` plugin; upstream ships `dsh-speech-sherpa` 0.1.2 while this repo ships 0.1.1
+
+MIT requires retaining the original copyright notice: the `Copyright (c) 2026 DSH for Android contributors` line in `LICENSE` matches upstream and is unchanged. Upstream author and repository are credited in §14.
 
 ---
 
@@ -253,7 +266,7 @@ A checkpoint is only valid for the archive that produced it; resuming against a 
 
 ### Platform pitfalls
 
-**The most valuable part of this project.** The full list is in **[docs/PITFALLS.md](docs/PITFALLS.md)** (symptom, root cause, verification, fix):
+**The most valuable part of this whole approach — compiled upstream and carried over here to keep one source of truth.** The full list is in **[docs/PITFALLS.md](docs/PITFALLS.md)** (symptom, root cause, verification, fix):
 
 - glibc / musl / bionic differences under seccomp (including the `tsys.bin` syscall probe)
 - `flock` unsupported → correct degradation in a single-process environment
@@ -360,7 +373,7 @@ Earlier builds also carried `dsh-skin-whale-fantasy` (`CC-BY-NC-SA-4.0`, non-com
 
 - [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) — the upstream project being ported (MIT)
 - [Termux](https://termux.dev) — provided the only bionic runtime that survives an Android app sandbox
-- [dsh-android](https://github.com/yhm080315-sudo/dsh-android) (MIT) — this project's upstream: the original DSH-for-Android packaging work, where earlier releases were also published; the `dsh-screen-operate` 0.1.4 baseline came from the payload it distributed
+- **[yhm080315-sudo/dsh-android](https://github.com/yhm080315-sudo/dsh-android) (MIT) — this project's upstream, of which it is a fork**: the original DSH-for-Android packaging work; the 14 Java classes and `PITFALLS.md` / `SHIZUKU.md` / `THIRD-PARTY.md` in this repo all come from there; the `dsh-screen-operate` 0.1.4 baseline came from the payload it distributed
 - [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile) (author mexiaosh, MIT) — mobile UI adaptation
 - [Shizuku](https://shizuku.rikka.app) (Apache-2.0) — a root-free shell channel
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — on-device speech runtime
