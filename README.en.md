@@ -341,7 +341,7 @@ With that file present the app neither mirrors nor restores (`restoreUserState` 
 
 | Plugin in the APK | License | Purpose |
 |---|---|---|
-| `dsh-screen-operate` 0.1.5 | **Not declared** | On-device screen reading and operation; core functionality. No `license` field in `package.json`, no `LICENSE` in the package |
+| `dsh-screen-operate` 0.1.5 | **Not declared** | On-device screen reading and operation; core functionality. Its 0.1.4 baseline came from the APK payload distributed by the [upstream repository](https://github.com/yhm080315-sudo/dsh-android) and was never published as source; no `license` field in `package.json`, no `LICENSE` in the package |
 | `dsh-web-mobile` 3.0.5 | **MIT** (author mexiaosh) | Mobile UI adaptation: lays the web UI out for portrait/narrow screens. MIT text included |
 | `dsh-deephand-preview` 0.3.3 | This project's own | Sidebar file preview and produced-files panel |
 | `dsh-speech-sherpa` 0.1.1 | This project's own | On-device speech recognition (sherpa-onnx + SenseVoiceSmall) |
@@ -356,6 +356,9 @@ Earlier APKs also carried `dsh-skin-whale-fantasy` (`CC-BY-NC-SA-4.0`, non-comme
 
 ## Acknowledgements
 
+- [dsh-android](https://github.com/yhm080315-sudo/dsh-android) (MIT) — **this project's upstream**:
+  the original DSH-for-Android packaging work, where earlier releases were also published;
+  the `dsh-screen-operate` 0.1.4 baseline in the APK payload comes from the payload it distributed
 - [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) — the thing being ported
 - [Termux](https://termux.dev) — provided the only bionic runtime that survives an Android app sandbox
 - [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile) (author mexiaosh, MIT) — mobile UI adaptation

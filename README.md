@@ -365,7 +365,7 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 
 | APK 内的插件 | 许可 | 作用 |
 |---|---|---|
-| `dsh-screen-operate` 0.1.5 | **未声明** | 本机识屏与操作，核心功能。`package.json` 没有 `license` 字段，包内也没有 `LICENSE` |
+| `dsh-screen-operate` 0.1.5 | **未声明** | 本机识屏与操作，核心功能。0.1.4 基线来自[上游仓库](https://github.com/yhm080315-sudo/dsh-android)分发的 APK 载荷，从未以源码公开；`package.json` 没有 `license` 字段，包内也没有 `LICENSE` |
 | `dsh-web-mobile` 3.0.5 | **MIT**（作者 mexiaosh） | 手机端界面适配：把 Web UI 在竖屏/窄屏上排成可用布局。已随附 MIT 全文 |
 | `dsh-deephand-preview` 0.3.3 | 本项目自有 | 侧栏文件预览与会话产出文件面板 |
 | `dsh-speech-sherpa` 0.1.1 | 本项目自有 | 本机语音识别（sherpa-onnx + SenseVoiceSmall） |
@@ -382,6 +382,9 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 
 ## 致谢
 
+- [dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）—— **本项目的上游**：
+  最初的 DSH-for-Android 打包方案，早期版本也在该仓库发布；APK 里的 `dsh-screen-operate`
+  0.1.4 基线同样源自它分发的载荷
 - [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) —— 被移植的本体
 - [Termux](https://termux.dev) —— 提供了唯一能在 Android 应用沙箱里存活的 bionic 运行时
 - [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile)（作者 mexiaosh，MIT）—— 手机端界面适配

@@ -67,16 +67,30 @@ fi
 # e) 远端 tag 是否也指向同一个提交
 # 光检查本地不够：本项目两次栽在"发布先于推送"上 —— Release 由 API 创建时，
 # 远端 tag 会落在当时 main 的 HEAD 上，于是 tag 指向了上一个版本。
-if command -v curl >/dev/null 2>&1; then
+#
+# 仓库 slug 从 origin 推导，不在脚本里写死——仓库换过地址，写死会让这条检查
+# 一直查错仓库（表现为「读不到远端 tag」，看着像没推送，其实查的是别人家）。
+REPO_SLUG="${REPO_SLUG:-}"
+if [ -z "$REPO_SLUG" ]; then
+    origin_url="$(git remote get-url origin 2>/dev/null || true)"
+    REPO_SLUG="$(printf '%s' "$origin_url" \
+        | sed -n 's#.*[:/]\([^/]*/[^/]*\)\.git$#\1#p' \
+        | head -1)"
+    [ -n "$REPO_SLUG" ] || REPO_SLUG="$(printf '%s' "$origin_url" \
+        | sed -n 's#.*[:/]\([^/]*/[^/]*\)$#\1#p' | head -1)"
+fi
+if [ -z "$REPO_SLUG" ]; then
+    echo "  ? 无法从 origin 推导仓库 slug，跳过远端 tag 校验（可设 REPO_SLUG=owner/repo）"
+elif command -v curl >/dev/null 2>&1; then
     remote_sha="$(curl -s --max-time 15 \
-        "https://api.github.com/repos/yhm080315-sudo/dsh-android/git/ref/tags/$TAG" \
+        "https://api.github.com/repos/$REPO_SLUG/git/ref/tags/$TAG" \
         | sed -n 's/.*"sha": *"\([0-9a-f]\{40\}\)".*/\1/p' | head -1)"
     if [ -z "$remote_sha" ]; then
-        echo "  ? 远端 tag $TAG 读不到（未推送，或网络不通）"
+        echo "  ? 远端 tag $TAG 读不到（$REPO_SLUG 未推送，或网络不通）"
     elif [ "$remote_sha" = "$(git rev-parse HEAD)" ]; then
-        echo "  ✓ 远端 tag $TAG 指向同一个提交"
+        echo "  ✓ 远端 tag $TAG 指向同一个提交（$REPO_SLUG）"
     else
-        echo "  ✗ 远端 tag $TAG 指向 ${remote_sha:0:8}，与 HEAD 不一致"
+        echo "  ✗ 远端 tag $TAG 指向 ${remote_sha:0:8}，与 HEAD 不一致（$REPO_SLUG）"
         echo "    修法：git push -f origin HEAD:refs/tags/$TAG"
         fail=1
     fi
