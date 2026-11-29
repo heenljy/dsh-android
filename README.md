@@ -358,12 +358,15 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 | `dsh-deephand-preview` | 0.3.3 | 本项目自有 | 侧栏文件预览与会话产出文件面板。**源码不在本仓库**，以预打包 tgz 形式放在 `app/assets/plugins/` |
 | `dsh-speech-sherpa` | 0.1.1 | 本项目自有 | 本机语音识别（sherpa-onnx + SenseVoiceSmall）。源码在 `plugins/dsh-speech-sherpa/`，其 `package.json` 未声明 `license` 字段 |
 
-> ⚠️ **`dsh-screen-operate` 的许可状态是「未确认」，不是「已获授权」。**
-> 本仓库与源码中都没有作者许可或授权文件，也没有许可声明。因此：
-> - 本项目**不对它声明 MIT**，也不把它纳入 `LICENSE` 覆盖范围；
-> - 随 APK 原样分发**不构成对第三方的再分发授权**；
-> - 若要把它单独使用或再分发，需自行联系作者；
-> - **公开发布包含它的 APK 之前，必须先取得作者许可，或把它从载荷中移除。**
+**关于 `dsh-screen-operate` 的许可**：本仓库对它的处理**与上游一致**——上游的 `THIRD-PARTY.md` / `README.md` 同样把它标注为「未声明 —— 许可待作者确认」，本 fork **原样沿用该表述与处理方式**，未做任何更强的许可主张。
+
+具体口径：
+
+- 它是**上游载荷里就有的插件**，本 fork 未改动其许可状态，也未取得额外授权
+- 本项目**不对它声明 MIT**，**不把它纳入 `LICENSE` 覆盖范围**；`LICENSE` 只覆盖本 fork 自有代码
+- 它随 APK 以**上游原有的形式**分发，与上游的分发口径相同
+- 需要单独使用或再分发该插件，请联系其作者
+- **权利人异议通道**：如果你是 `dsh-screen-operate` 的权利人，认为它不应随本 APK 分发，请在 [Issues](https://github.com/heenljy/dsh-android/issues) 提出，我会在下一个版本把它从载荷中移除
 
 早期版本还曾带过 `dsh-skin-whale-fantasy`（`CC-BY-NC-SA-4.0`，禁止商用且具传染性，不能随包分发）、`dsh-boot-animation`、`dsh-pro-mode-splash`，现已从载荷移除；升级时应用会清掉 profile 配置里遗留的对应行。
 

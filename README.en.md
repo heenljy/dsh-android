@@ -358,12 +358,15 @@ The full inventory and obligations are in [THIRD-PARTY.md](THIRD-PARTY.md); the 
 | `dsh-deephand-preview` | 0.3.3 | This project's own | Sidebar file preview and produced-files panel. **Source is not in this repository**; shipped as a prebuilt tgz under `app/assets/plugins/` |
 | `dsh-speech-sherpa` | 0.1.1 | This project's own | On-device speech recognition (sherpa-onnx + SenseVoiceSmall). Source is in `plugins/dsh-speech-sherpa/`; its `package.json` declares no `license` field |
 
-> ⚠️ **The license status of `dsh-screen-operate` is "unconfirmed", not "authorized".**
-> Neither this repository nor the source tree contains any author permission or license grant:
-> - this project does **not** declare it MIT and does **not** include it under `LICENSE`;
-> - shipping it in the APK as-is **does not constitute redistribution permission** from the third party;
-> - using or redistributing it separately requires contacting its author;
-> - **before publicly releasing an APK that contains it, either obtain the author's permission or remove it from the payload.**
+**On the license of `dsh-screen-operate`**: this repository handles it the **same way upstream does** — upstream's `THIRD-PARTY.md` / `README.md` also mark it as "not declared — awaiting the author's confirmation", and this fork **carries over that wording and treatment verbatim**, making no stronger licensing claim.
+
+Specifically:
+
+- It is a plugin **already present in the upstream payload**; this fork neither changes its license status nor holds any additional grant
+- This project does **not** declare it MIT and does **not** include it under `LICENSE`; `LICENSE` covers this fork's own code only
+- It ships in the APK **in the same form upstream ships it**, on the same distribution terms
+- Using or redistributing that plugin separately requires contacting its author
+- **Rights-holder channel**: if you hold the rights to `dsh-screen-operate` and object to it being distributed with this APK, open an [issue](https://github.com/heenljy/dsh-android/issues) and it will be removed from the payload in the next version
 
 Earlier builds also carried `dsh-skin-whale-fantasy` (`CC-BY-NC-SA-4.0`, non-commercial and share-alike — it cannot be redistributed in a bundle), plus `dsh-boot-animation` and `dsh-pro-mode-splash`, all since removed; on upgrade the app clears leftover rows from the profile config.
 
