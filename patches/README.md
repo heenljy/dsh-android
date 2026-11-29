@@ -34,6 +34,9 @@ bash patches/apply-payload-patches.sh <目录>      # 或指定任意 runtime �
 | P24 | 凭据服务缺位或抛错时直读 `$DSH_HOME/.credentials.yaml` 的 `refs:`（只读，不进环境） | `dsh-llm-deepseek-api-key/lib/index.js` |
 | P25 | `fs/promises` 的 import 补上 `rename` / `copyFile` / `writeFile`（P3a 发布、P16d 重建要用，上游 import 里没有 → 新会话 `rename is not defined`） | `dsh-session-persistence-jsonl/lib/index.js` |
 | P26 | 老 WebView（内核 < Chrome 100）缺 `Promise.withResolvers` / `AbortSignal.any` / `throwIfAborted` 等新 API → 在 `dsh-web-frontend/dist/index.html` 的 `<title>` 后注入内联 polyfill（按 bundle 实际用到的 API 补，新内核上是空操作） | `@deepseek-ai/dsh-web-frontend/dist/index.html` |
+| P38a/P38b | 文件工具不认 `~` 前缀 → `~` / `~/` 展开到进程 home；`~` 出现在中间位置时给 `FS_PATH_NOT_EXPANDED`，把「路径没展开」与「文件不存在」分开 | `dsh-fs-local/lib/index.js` |
+
+> P27–P37 在脚本里有实现，但本表尚未登记（历史遗漏），以脚本内的标签为准。
 
 ## 未自动覆盖（需手工处理，见 docs/PITFALLS.md）
 

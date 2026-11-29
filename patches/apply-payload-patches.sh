@@ -758,6 +758,55 @@ patch(
     "P11 新建文件改用锁 + rename 发布",
 )
 
+# ── P38: 文件工具不认 ~ 前缀 ────────────────────────────────────────────────
+# 现场：模型按习惯写 ~/.dsh/memory/topics/xxx.md，工具报「文件不存在」，
+# 而文件明明在。根因是 resolveLocalTarget 把 "~" 当成字面的相对路径段，
+# realpath 拿到 ENOENT，调用方看到的是 FS_NOT_FOUND —— 和文件真的不在长得一样，
+# 无法自查。两处：补 homedir import；展开开头的 ~，并给「出现在中间的 ~」
+# 一个专门的错误码，把「路径没展开」和「文件不存在」分开。
+# 锚点都带上下文，打完即消失，重复执行按 note 跳过。
+patch(
+    "@deepseek-ai/dsh-fs-local/lib/index.js",
+    'import { basename, dirname, isAbsolute, join, relative, resolve, sep, toNamespacedPath } from "node:path";\nimport { pathToFileURL } from "node:url";\n',
+    'import { basename, dirname, isAbsolute, join, relative, resolve, sep, toNamespacedPath } from "node:path";\nimport { homedir } from "node:os";\nimport { pathToFileURL } from "node:url";\n',
+    'import { homedir } from "node:os";',
+    "P38a fs-local 补 homedir import",
+)
+
+patch(
+    "@deepseek-ai/dsh-fs-local/lib/index.js",
+    """async function resolveLocalTarget(cwd, path) {
+\tif (path.trim().length === 0) throw new FsError("file_path must be a non-empty string", "FS_NOT_FOUND");""",
+    """/**
+* Expand a leading `~` to the process home directory.
+* Without this, `~/.dsh/...` is treated as a literal relative segment, realpath fails with
+* ENOENT, and the caller sees a plain "not found" -- indistinguishable from the file being absent.
+* @param path - raw model-supplied path.
+* @returns the path with a leading `~` expanded, or the original value when no such prefix exists.
+*/
+function expandHomePrefix(path) {
+\tif (path === "~") return homedir();
+\tif (path.startsWith("~/") || path.startsWith("~\\\\")) return join(homedir(), path.slice(2));
+\treturn path;
+}
+
+async function resolveLocalTarget(cwd, rawPath) {
+\tif (rawPath.trim().length === 0) throw new FsError("file_path must be a non-empty string", "FS_NOT_FOUND");
+\t// 没展开的 ~ 会一路变成「文件不存在」，用专门的错误码把两者分开，免得调用方误判
+\tif (rawPath.includes("~")) {
+\t\tconst expandedProbe = expandHomePrefix(rawPath);
+\t\tif (expandedProbe === rawPath) {
+\t\t\tthrow new FsError(
+\t\t\t\t`"${rawPath}" 里含未展开的 ~；只支持开头的 ~ 或 ~/，其余位置请写绝对路径`,
+\t\t\t\t"FS_PATH_NOT_EXPANDED",
+\t\t\t);
+\t\t}
+\t}
+\tconst path = expandHomePrefix(rawPath);""",
+    "function expandHomePrefix(path) {",
+    "P38b fs-local 展开 ~ 前缀",
+)
+
 # ── P19: 开机动画客户端在「页面重载瞬间」没有可重试的失败处理 ──────────────
 # 现场（/sdcard/DSH/work/client-retry-fix/HANDOFF.md、P18-P19.md）：
 #   resume/重载瞬间 /dsh-boot-animation/media/... 与 /plugins/events 各失败 1~2 次。
