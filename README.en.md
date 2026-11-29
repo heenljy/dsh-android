@@ -45,28 +45,50 @@ This project:
 
 ## 2. Features
 
-**Porting and runtime**
+### 2.1 Chat and Work modes are separated
+
+The app has two working styles that do not interfere with each other:
+
+| Mode | For | Carries |
+|---|---|---|
+| **Chat** | Everyday conversation and questions | Chat, web search, long-term memory |
+| **Work** | Writing code, editing files, running commands | Shell, file operations, and other work tools |
+
+**The problem it solves**: an ordinary chat accidentally triggering a shell command or a file change.
+
+It is enforced at two layers:
+
+- **Separate session directories**: chat sessions live in `~/.dsh-chat`, work sessions live in the workspace directory you pick (`NodeServer.java`), and the two never share a directory
+- **Mode-aware chrome**: the folder button and workspace chip appear only in a settled Work mode and are hidden in Chat (`app/assets/ui-default.js`). Because the site renders one frame of stale data during a switch, there is a 350 ms settle window so the controls do not flicker
+
+### 2.2 Long-term memory (optional, a separate project)
+
+The memory engine is a **[separate project, tan-memory](https://github.com/heenljy/tan-memory)**. It is **not built into this app** and **not shipped in the APK**.
+
+- It is installed as a **plugin**: drop its tgz into `/sdcard/DSH/plugins/` and restart the app
+- Once installed it works with DSH's existing capabilities: memory enters context through the system prompt, retrieval goes through `memory_search` / `memory_recall`, and its management page lives at `/memory`
+- It pairs well with mode separation: long-term memory matters most in Chat mode, while Work mode leans on code and file context
+- The UI already reserves a mount point for its memory panel (`/memory?embed=1`); **without the plugin that panel does not exist**
+
+> So: **having the memory plugin installed is not the same as the app shipping memory.** Keep the two separate when describing this project elsewhere.
+
+### 2.3 Client and experience work
+
+- **UI rework**: `app/assets/ui-default.js` / `ui-default.css` adapt upstream's web UI to mobile — safe-area handling, mode-aware control visibility, sidebar and header layout, and a preview back button that follows the real header height
+- **Android adaptation**: WebView hosting, `<input type=file>` wired to the system picker, "open produced files in another app", unpack-then-execute (the reason for targetSdk 28), and the bionic runtime swap
+- **Launch animation**: a native `SplashView` pixel whale with unpack progress and connection state; console colors and background are configurable (`/sdcard/DSH/launcher/theme.conf`)
+- **On-device speech**: `SpeechBridge` + sherpa-onnx + SenseVoiceSmall — local recognition, no network, no per-call cost
+
+### 2.4 Character cards (planned)
+
+**Planned; not part of 1.0.24.** This section is reserved for a later release; the current APK does not have this feature.
+
+### 2.5 Porting and runtime (the project's foundation)
 
 - Embedded bionic runtime (Node, bash, ripgrep, core utilities); the APK is self-contained
 - Extracts to the private directory on launch and runs `dsh web` as a child process; upgrades rename the old tree aside instead of deleting in place, avoiding `EACCES` stalls
-- Two visible version layers: `versionName` and the startup log both carry the app version and the embedded DSH version
-
-**What the Android side adds**
-
-- **File picking**: WebView `<input type=file>` wired to the system picker, with results passed back (without that the page hangs forever)
-- **Share to open**: "open produced files in another app" via the system chooser
-- **Device control**: capture / tap / swipe / type / OCR / launch apps, with three channels degrading by need (see §5)
-- **Speech input**: on-device sherpa-onnx + SenseVoiceSmall, no network
-- **Appearance**: console colors and background image come from `/sdcard/DSH/launcher/theme.conf`, no rebuild needed
-- **Diagnostics**: a loopback read-only status page for runtime and plugin state
-- **Self-update**: optional, downloads a new APK from Releases
-
-**Engineering**
-
-- `patches/` maintains a dozen-plus payload patches for bionic and Android sandbox differences (hard links, flock, directory fsync, native module loading, and so on); they are idempotent and report anchor mismatches instead of silently editing
-- `scripts/check-tag.sh` performs mechanical pre-release checks (tag, commit, working tree, remote consistency)
-
----
+- Device control (capture/tap/swipe/type/OCR), diagnostics, and optional self-update are covered in later sections
+- `patches/` maintains a dozen-plus payload patches for bionic and Android sandbox differences; `scripts/check-tag.sh` performs mechanical pre-release checks
 
 ## 3. Screenshots
 
@@ -168,7 +190,7 @@ DSH's plugin mechanism works unchanged. Two entry points:
 
 Plugins install into `files/home/.dsh/profiles/web/node_modules` (a **real directory** in user data); runtime packages are symlinked in, so replacing the runtime does not disturb installed plugins.
 
-**On memory**: the memory engine (`tan-memory` / `dsh-memory`) is a **separate project**, not a built-in feature of this app and not shipped in the APK. To use it, build its tarball and drop it into `/sdcard/DSH/plugins/` following its own instructions.
+**On memory**: the memory engine ([tan-memory](https://github.com/heenljy/tan-memory), formerly `dsh-memory`) is a **separate project**, not a built-in feature of this app and not shipped in the APK. To use it, build its tarball and drop it into `/sdcard/DSH/plugins/` following its own instructions.
 
 Check any plugin's license before installing — **some forbid commercial use or redistribution**.
 
