@@ -6,7 +6,7 @@
  * internals.platform / internals.run，这里把它们换成受控的假值，跑的是**真实**
  * 分派代码（不是抄一份逻辑）。
  *
- *   node tools/p35-open-harness.js /root/v39work/payload/dsh/node_modules
+ *   node tools/p35-open-harness.js <解包后的 node_modules 目录>
  *
  * 退出码 0 = 全部断言通过。
  */

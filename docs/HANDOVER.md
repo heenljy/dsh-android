@@ -53,7 +53,7 @@ Android App `com.dsh.android`：把 DeepSeek Harness 内嵌进 APK（自带 bion
 ## 3. 目录地图（构建机 `/root`）
 
 ```
-/root/dsh-android-oss/          仓库（源码 + 补丁 + 文档）—— 唯一要动的地方
+<repo>/          仓库（源码 + 补丁 + 文档）—— 唯一要动的地方
   app/src/com/dsh/android/      Java：MainActivity / NodeServer / DeviceServer /
                                 DiagnosticServer / FileBridge / LauncherTheme / SelfUpdater …
   patches/apply-payload-patches.sh   补丁集（P1–P26，幂等，含 MUST_APPLY 必成清单）
@@ -61,11 +61,11 @@ Android App `com.dsh.android`：把 DeepSeek Harness 内嵌进 APK（自带 bion
   docs/PITFALLS.md              踩坑清单（16 条，新坑往里加）
   docs/HANDOVER.md              本文件
 
-/root/v39work/payload/          载荷（构建源）：dsh/node_modules（DSH 0.2.1-rc.2 + P21–P26）
-/root/v39work/apk/assets/runtime.tar.gz   载荷打包产物，构建时被 aapt2 打进 APK
-/root/payload-backup-0.2.0-rc.2/   0.2.0 载荷备份（回退用，别删）
-/root/build-v55/                构建树（app/ assets/ gen/ classes/ dex/ r/）
-/root/keys/                     keystore.jks + keystore.pass（**唯一不可再生**，已从旧目录救出）
+<payload>/          载荷（构建源）：dsh/node_modules（DSH 0.2.1-rc.2 + P21–P26）
+<payload>/apk/assets/runtime.tar.gz   载荷打包产物，构建时被 aapt2 打进 APK
+<旧载荷备份>/   0.2.0 载荷备份（回退用，别删）
+<构建目录>/                构建树（app/ assets/ gen/ classes/ dex/ r/）
+<密钥目录>/                    keystore.jks + keystore.pass（**唯一不可再生**，请自行备份）
 /sdcard/Download/               给用户的包
 ```
 
@@ -76,15 +76,15 @@ Android App `com.dsh.android`：把 DeepSeek Harness 内嵌进 APK（自带 bion
 ## 4. 构建流程（照抄即可）
 
 ```sh
-R=/root/dsh-android-oss; S=/root/build-v55
+R=<repo>; S=<构建目录>
 BT=/usr/lib/android-sdk/build-tools/29.0.3
 PLAT=/tmp/plat30/android-11/android.jar
 
 # 1) 载荷改了才需要重新打包
-cd /root/v39work && rm -f apk/assets/runtime.tar.gz && tar -C payload -czf apk/assets/runtime.tar.gz .
+cd <payload> && rm -f apk/assets/runtime.tar.gz && tar -C payload -czf apk/assets/runtime.tar.gz .
 
 # 2) 同步源码与版本
-cp -f /root/v39work/apk/assets/runtime.tar.gz $S/assets/
+cp -f <payload>/apk/assets/runtime.tar.gz $S/assets/
 cp -f $R/app/AndroidManifest.xml $S/app/AndroidManifest.xml
 cp -f $R/app/src/com/dsh/android/*.java $S/app/src/com/dsh/android/
 cat > $S/gen/BuildConfig.java <<'EOF'
@@ -107,9 +107,9 @@ $BT/aapt2 link -o base.apk -I $PLAT --manifest app/AndroidManifest.xml -A assets
 rm -f dex/classes.dex && dalvik-exchange --dex --no-strict --min-sdk-version=24 --output=dex/classes.dex classes
 OUT="DSH-Android-<ver>.apk"; cp base.apk unsigned.apk && (cd dex && zip -q -X ../unsigned.apk classes.dex) && rm -f "$OUT"
 $BT/zipalign -p -f 4 unsigned.apk "$OUT"
-KS_PASS=$(cat /root/keys/keystore.pass)
-$BT/apksigner sign --ks /root/keys/keystore.jks --ks-pass "pass:$KS_PASS" \
-  --key-pass "pass:$KS_PASS" --ks-key-alias dshandroid "$OUT"
+KS_PASS=$(cat "$KS_DIR/keystore.pass")
+$BT/apksigner sign --ks "$KS_DIR/keystore.jks" --ks-pass "pass:$KS_PASS" \
+  --key-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" "$OUT"
 $BT/apksigner verify "$OUT"
 ```
 
@@ -130,7 +130,7 @@ $BT/apksigner verify "$OUT"
 ## 5. 补丁集怎么用（踩过的坑都在这）
 
 ```sh
-bash /root/dsh-android-oss/patches/apply-payload-patches.sh /root/v39work/payload/dsh/node_modules
+bash <repo>/patches/apply-payload-patches.sh <payload>/dsh/node_modules
 ```
 
 - **幂等判断是 `if note in text:`，`note` 必须是它自己 `replacement` 里真实出现的子串**。这一条栽过三次：note 是中文标签、note 被前一条补丁的 replacement 写进文件、note 指向根本不存在的文本 → 结果是补丁被**静默跳过**或**重复插入**。
@@ -146,8 +146,8 @@ mkdir -p /tmp/clean && cd /tmp/clean && $NPM init -y
 $NPM install @deepseek-ai/dsh@0.2.1-rc.2 --os=linux --cpu=arm64 --ignore-scripts
 # ↑ 两个参数缺一不可：bionic node 跑 npm 会被判成 android，linux 平台包会被跳过；
 #   koffi 的 postinstall 会试编译并失败
-bash /root/dsh-android-oss/patches/apply-payload-patches.sh /tmp/clean/node_modules   # 第一遍全应用
-bash /root/dsh-android-oss/patches/apply-payload-patches.sh /tmp/clean/node_modules   # 第二遍 0 应用全跳过
+bash <repo>/patches/apply-payload-patches.sh /tmp/clean/node_modules   # 第一遍全应用
+bash <repo>/patches/apply-payload-patches.sh /tmp/clean/node_modules   # 第二遍 0 应用全跳过
 ```
 
 ---

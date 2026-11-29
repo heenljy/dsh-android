@@ -4,10 +4,25 @@
 把 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh)（下称 DSH）打包成**独立 Android 应用**。
 
 装一个 APK 就能用：**不需要 Termux、不需要 proot、不需要电脑**。运行时（Node、bash、ripgrep、coreutils）全部内嵌在 APK 里。
-设备操控（看屏幕/点按/输入）需要一条提权通道。**不装任何东西也能用**：打开无障碍 + 授权一次投屏即可；想要更省事可以装 Shizuku；有 root 也支持。详见「设备能力」一节。
+设备操控（看屏幕/点按/输入）需要一条提权通道。**不装任何东西也能用**：打开无障碍 + 授权一次投屏即可；想要更省事可以装 Shizuku；有 root 也支持。详见[「设备能力」](#设备能力零安装优先shizuku-次之root-最后)。
 
-> **状态**：可用。已在小米 2509FPN0BC / Android 17 上验证（截屏、点按、文件读写、图片上传、插件系统均正常）。
+> **状态**：可用。已在 Android 17 设备上验证（截屏、点按、文件读写、图片上传、插件系统均正常）。
 > **代价**：`targetSdk` 必须是 28，因此**无法上架 Google Play**。原因见 [docs/PITFALLS.md](docs/PITFALLS.md)。
+
+| 当前版本 | |
+|---|---|
+| 本项目 | **1.0.24**（`versionCode` 10024） |
+| 内嵌 DSH | **0.2.1-rc.2** |
+| `versionName` | `1.0.24+dsh.0.2.1-rc.2` |
+| APK | `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`，约 **234 MB**（解压后运行时约 600 MB） |
+
+---
+
+## 这个仓库不包含什么
+
+- **不包含记忆插件**（`dsh-memory` / `tan-memory`）。那是一个独立项目，与本 App 分开维护、分开发布，需要时自行安装。
+- **不包含第三方插件源码**。APK 里随载荷打包的两个插件，许可与义务见[「许可」](#许可)一节。
+- **不包含签名密钥**。`*.jks` / `*.keystore` 已在 `.gitignore` 中排除。
 
 ---
 
@@ -31,9 +46,9 @@ background   = /sdcard/Pictures/wallpaper.jpg   # 也可以只丢一张 bg.jpg �
 scrim        = 0.62      # 背景图不透明度（压暗蒙版）
 card_opacity = 0.88      # 面板/卡片不透明度，有背景图时才有意义
 bg           = #0B1220   # 底色，也是图片的兜底色
-card         = #16223C
-primary      = #4D6BFE
-text         = #EAF0FA
+card         = #111827
+primary      = #4F6BFF
+text         = #F3F4F6
 ```
 
 改完**下次启动生效**。没授权 / 图读不出来时自动退回纯色，界面照常工作。
@@ -53,7 +68,7 @@ App 首次运行会写一份带全部键和默认值的 `theme.example.conf` 供
 - Android platform jar（**API 30**）
 - Node.js（用于 `install-dsh.sh` 拉包）
 
-**注意：不需要 Gradle。** 本项目用 `aapt2 → javac → D8 → zipalign → apksigner`（D8 而非 dx：Shizuku 的库用了 invokedynamic，dx 编不了） 手工打包。
+**注意：不需要 Gradle。** 本项目用 `aapt2 → javac → D8 → zipalign → apksigner`（D8 而非 dx：Shizuku 的库用了 invokedynamic，dx 编不了）手工打包。
 
 ### 三步构建
 
@@ -70,30 +85,25 @@ bash scripts/build-app.sh
 
 产物：`DSH-Android.apk`，用 `keystore.jks` 签名（脚本首次运行会生成，**请妥善保管，丢了就无法覆盖升级**）。
 
-### 发布的 APK 与版本号
+### 版本号只有一个来源
 
 版本号只有一处定义：仓库根目录的 **`VERSION`** 文件。构建脚本、APK 文件名、
 `AndroidManifest.xml` 和文档都从它读，不在两处各写一遍。
 
 ```
-APP_VERSION=1.0.19           本项目版本（对应 Git tag v1.0.19）
-APP_VERSION_CODE=10019       Android versionCode（= 1*10000 + 0*100 + 19；清单里也要改，aapt2 的 --version-code 只在清单没写时生效）
+APP_VERSION=1.0.24           本项目版本（对应 Git tag v1.0.24）
+APP_VERSION_CODE=10024       Android versionCode（= 1*10000 + 0*100 + 24；清单里也要改，aapt2 的 --version-code 只在清单没写时生效）
 DSH_VERSION=0.2.1-rc.2       内嵌的 DeepSeek Harness 版本
 ```
 
-APK 的 `versionName` 把两层都带上：**`1.0.19+dsh.0.2.1-rc.2`**，
-产物名为 `DSH-Android-v1.0.19-dsh0.2.1-rc.2.apk`。
-应用启动日志里也会打一行 `versions: app … · dsh …`——
-报 bug 时看这行就知道是哪一层的版本。
+APK 的 `versionName` 把两层都带上：**`1.0.24+dsh.0.2.1-rc.2`**，
+产物名为 `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`。
+应用启动日志里也会打一行 `versions: app … · dsh …`——报 bug 时看这行就知道是哪一层的版本。
 
-**已发布 APK 的签名证书 SHA-256（用于校验下载物真伪）：**
-
-```
-76:F0:49:3B:E7:75:8E:94:4F:30:A0:6D:65:95:DE:70:B7:24:FF:B0:D1:C4:B4:8F:90:FD:CF:B5:11:D5:4B:B9
-```
+**校验下载物真伪**（签名证书指纹随发布版固定）：
 
 ```bash
-apksigner verify --print-certs DSH-Android-v1.0.19-dsh0.2.1-rc.2.apk | grep "SHA-256 digest"
+apksigner verify --print-certs DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk | grep "SHA-256 digest"
 ```
 
 ⚠️ **装过官方 APK 的人无法用自己构建的 APK 覆盖升级**——签名不同，Android 会拒绝安装，
@@ -284,7 +294,10 @@ Termux 路线（Termux + proot-distro）能跑任何 Linux 程序，代价是：
 
 **Q：怎么装第三方插件？**
 把 npm tarball 丢进 `/sdcard/DSH/plugins/`，重启应用即自动安装。
-注意检查插件许可——**有些皮肤是禁止商用的**（见 [THIRD-PARTY.md](THIRD-PARTY.md)）。
+注意检查插件许可——**有些插件禁止商用或不许再分发**（见 [THIRD-PARTY.md](THIRD-PARTY.md)）。
+
+**Q：记忆插件是内置的吗？**
+不是。记忆引擎是独立项目，与本 App 分开发布。需要时按它自己的说明装进 `/sdcard/DSH/plugins/`。
 
 ---
 
@@ -311,9 +324,10 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 |---|---|
 | **无 iOS** | iOS 不允许 fork/exec，本方案根本性不适用 |
 | **无法上架 Play** | 见上文 targetSdk 28 |
-| **APK 很大** | 约 130–180 MB（内嵌整个 Node 运行时） |
+| **APK 很大** | 约 234 MB（内嵌整个 Node 运行时，解压后约 600 MB） |
 | **原生模块** | 任何依赖预编译 `.node` 的 npm 包都没有 Android 版本，需要自行处理 |
 | **首次启动慢** | 解包约 6 秒（一次性） |
+| **只在单台设备验证** | 目前仅在 Android 17 设备上跑通；其它机型/版本可能有未覆盖的差异 |
 
 ---
 
@@ -328,7 +342,7 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 - 目录 `fsync` 一路 sync 到根 → `EACCES`
 - `sharp` 等原生图像库无法加载 → 纯 JS 头部解析替代
 - WebView 默认不处理 `<input type=file>`（且必须回传结果，否则永久卡住）
-- 老 WebView 内核（< Chrome 100）缺 `Promise.withResolvers` / `AbortSignal.any` 等新 API，客户端在 import 阶段就死，页面永远停在「重新连接中」→ P26 注入内联 polyfill
+- 老 WebView 内核（< Chrome 100）缺 `Promise.withResolvers` / `AbortSignal.any` 等新 API，客户端在 import 阶段就死，页面永远停在「重新连接中」→ 注入内联 polyfill
 - `dx` 会**静默丢弃**含新版 API 引用的整个类（编译成功 ≠ 代码进包）
 - 客户端插件图为空 → 页面只有 3709 字节
 
@@ -336,37 +350,33 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 
 ## 许可
 
-- **本项目代码**（`app/`、`scripts/`、`patches/`、`tools/`）：MIT，见 [LICENSE](LICENSE)
+- **本项目代码**（`app/`、`scripts/`、`patches/`、`tools/`）：**MIT**，见 [LICENSE](LICENSE)
 - **内嵌的 DSH**：MIT（`@deepseek-ai/dsh` 及其依赖，`node_modules` 下约 568 个包目录）
 - **内嵌的 Termux 二进制**：各自许可证，含 **GPL** 组件（coreutils、bash、busybox）
 - 第三方清单与义务见 [THIRD-PARTY.md](THIRD-PARTY.md)；APK 内的全文声明见
   `THIRD-PARTY-NOTICES.md`（随载荷打包，装好后在
   `files/runtime/THIRD-PARTY-NOTICES.md`，诊断页 `http://127.0.0.1:3097/` 也会打出来）
 
-### 关于第三方插件：仓库和 APK 是两件事
+### 仓库和 APK 是两件事
 
-**(a) 本仓库不含任何第三方插件源码。** `app/`、`patches/`、`scripts/`、`tools/` 只有本项目
-自己的 MIT 代码；插件不提交进仓库。
+**本仓库不含任何第三方插件源码。** `app/`、`patches/`、`scripts/`、`tools/` 只有本项目自己的 MIT 代码；插件不提交进仓库。
 
-**(b) 但发布的 APK 里确实带着两个插件**，它们随载荷（`assets/runtime.tar.gz`）打进包，
-源码不在本仓库（下表还留着一个已移除的，用删除线标出）：
+**但发布的 APK 里带着插件**，它们随载荷（`assets/runtime.tar.gz`）打进包，源码不在本仓库：
 
-| APK 内的插件 | 许可 | 用途 / 说明 |
+| APK 内的插件 | 许可 | 作用 |
 |---|---|---|
-| `dsh-screen-operate` 0.1.5 | **未声明 —— 许可待作者确认** | 本机识屏与操作，核心功能。`package.json` 没有 `license` 字段，包内也没有 `LICENSE`；拿到作者明确许可前不构成对外再分发授权 |
-| ~~`dsh-boot-animation` 0.4.2~~ | ~~BSD-3-Clause~~ | 片头动画，纯装饰。**自 1.0.19-beta16 起已从载荷移除**（用户要求）。白屏自愈探针曾以为依赖它注入的 `window.__DSH_BOOT__`，实测那个全局是外壳 HTML 自己写的（`dsh-client-modules`），探针现改为按 `#root` 的渲染内容判断 |
-| `dsh-web-mobile` 3.0.5 | **MIT**（作者 mexiaosh） | **手机端界面适配**：把 Web UI 在竖屏/窄屏上排成可用布局，不是可选装饰——没有它手机浏览器里是桌面宽度界面；已随附 MIT 全文（版权行照录包内 `LICENSE`） |
+| `dsh-screen-operate` 0.1.5 | **未声明** | 本机识屏与操作，核心功能。`package.json` 没有 `license` 字段，包内也没有 `LICENSE` |
+| `dsh-web-mobile` 3.0.5 | **MIT**（作者 mexiaosh） | 手机端界面适配：把 Web UI 在竖屏/窄屏上排成可用布局。已随附 MIT 全文 |
+| `dsh-deephand-preview` 0.3.3 | 本项目自有 | 侧栏文件预览与会话产出文件面板 |
+| `dsh-speech-sherpa` 0.1.1 | 本项目自有 | 本机语音识别（sherpa-onnx + SenseVoiceSmall） |
 
-许可义务以上面的 `THIRD-PARTY-NOTICES.md` / [THIRD-PARTY.md](THIRD-PARTY.md) 为准。
+⚠️ **`dsh-screen-operate` 的来源与许可均未确认**（不在 npm 上，包内无 `LICENSE`）。
+再分发无许可声明的代码不构成授权，**发布带它的 APK 前必须先取得作者许可，或把它从载荷中移除**。
+`THIRD-PARTY-NOTICES.md` 第 1.1 节对此有同样的说明。
 
-有两个插件**曾经**出现在早期 APK 里，现已移除：`dsh-skin-whale-fantasy`
-（`CC-BY-NC-SA-4.0`，禁止商用且具传染性，不能随包分发）、`dsh-pro-mode-splash`
-（MIT，纯装饰）。升级安装时应用会清掉 profile 配置里遗留的对应行 —— 留着会让 Loader
-因「引用了不存在的插件」启动失败。
-
-`dsh-web-mobile` 也在 beta13/beta14 里被当成「非必要」删过一次，但那是判断错误：它就是
-手机界面适配本身。自 `1.0.19-beta15` 起已放回载荷（MIT 合规），`pruneRemovedRows()` 的
-`REMOVED_PLUGINS` 里也已去掉它。
+早期 APK 还曾带过 `dsh-skin-whale-fantasy`（`CC-BY-NC-SA-4.0`，禁止商用且具传染性，不能随包分发）
+与 `dsh-boot-animation`、`dsh-pro-mode-splash`，现已移除。升级安装时应用会清掉 profile 配置里遗留的对应行 ——
+留着会让 Loader 因「引用了不存在的插件」启动失败。
 
 ---
 
@@ -374,4 +384,6 @@ mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 
 - [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) —— 被移植的本体
 - [Termux](https://termux.dev) —— 提供了唯一能在 Android 应用沙箱里存活的 bionic 运行时
+- [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile)（作者 mexiaosh，MIT）—— 手机端界面适配
+- [Shizuku](https://shizuku.rikka.app)（Apache-2.0）—— 免 root 的 shell 通道
 - [xAI grok-build](https://github.com/xai-org/grok-build)、[PhoneBuddy SDK](https://github.com/APUS-AI-Lab/PhoneBuddySDK) —— 移动端 agent 引擎的另一条路线（纯 Rust、零子进程），本项目的取舍与它们正相反，值得对比阅读

@@ -9,7 +9,12 @@
     <string name="version">Version %1$s</string>
     <string name="version_unknown">Version unknown</string>
     <string name="starting_runtime">Starting the bundled runtime…</string>
-    <string name="back_to_app">Back to app</string>
+    <string name="launcher_subtitle">Local environment · Runtime status and diagnostics</string>
+    <string name="runtime_status_section">RUNTIME STATUS</string>
+    <string name="device_access_section">DEVICE ACCESS</string>
+    <string name="tools_section">TOOLS</string>
+    <string name="back_to_app">Enter workspace</string>
+    <string name="enter_workspace_starting">Workspace starting…</string>
     <string name="change_background">Change background</string>
     <string name="grant_root_access">Grant root access</string>
     <string name="grant_file_access">Grant file access</string>

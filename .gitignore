@@ -1,7 +1,9 @@
 # 构建产物
 *.apk
 *.idsig
-assets/
+# 注：不要整目录排除 assets/ —— deephand 的 UI 注入资产就在里面
+assets/runtime.tar.gz
+assets/runtime/
 asset-stage/
 asset-stage.stale-*/
 runtime/
@@ -19,6 +21,10 @@ trimtest/
 classes/
 dex/
 *.tar.gz
+
+# 预编译依赖：由脚本下载/解出，不提交（见 scripts/fetch-sherpa.sh、docs/PITFALLS.md #17）
+app/libs/*.jar
+app/jni/lib/
 
 # 签名密钥：绝不能提交
 *.jks

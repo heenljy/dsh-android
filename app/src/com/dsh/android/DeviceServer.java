@@ -990,17 +990,27 @@ final class DeviceServer {
         }
         try {
             String type = new FileBridge().getType(FileBridge.uriFor(file));
+            android.net.Uri streamUri = FileBridge.uriFor(file);
             android.content.Intent sendIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
             sendIntent.setType(type);
-            sendIntent.putExtra(android.content.Intent.EXTRA_STREAM, FileBridge.uriFor(file));
-            sendIntent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            sendIntent.putExtra(android.content.Intent.EXTRA_STREAM, streamUri);
+            /*
+             * 只加 FLAG_GRANT_READ_URI_PERMISSION 不够：经 createChooser 转手后，
+             * 接收方拿到的 intent 里没有这份授权，打开时就报「文件不存在」。
+             * 必须用 ClipData 携带 URI（系统按它分配一次性读权限），
+             * 并且 chooser 自身也带上授权。
+             */
             if (appContext == null) {
                 send(socket, 500, "application/json", "{\"error\":\"no context\"}".getBytes("UTF-8"));
                 return;
             }
+            sendIntent.setClipData(android.content.ClipData.newUri(
+                    appContext.getContentResolver(), file.getName(), streamUri));
+            sendIntent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
             android.content.Intent chooser =
                     android.content.Intent.createChooser(sendIntent,
                             appContext.getString(R.string.open_file, file.getName()));
+            chooser.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
             chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
             appContext.startActivity(chooser);
             send(socket, 200, "application/json",

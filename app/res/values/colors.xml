@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The web client's dark boot background, so the launcher plate matches. -->
-    <color name="ic_launcher_background">#FF375271</color>
+    <color name="ic_launcher_background">#FF0B1220</color>
+    <!-- 启动页与窗口底色：系统启动窗口也用它，避免闪一下白/灰 -->
+    <color name="app_background">#FF0B1220</color>
 </resources>

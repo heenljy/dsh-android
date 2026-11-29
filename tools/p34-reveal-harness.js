@@ -19,7 +19,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT =
-  process.argv[2] || process.env.P34_ROOT || "/root/v39work/payload/dsh/node_modules";
+  process.argv[2] || process.env.P34_ROOT || "runtime/dsh/node_modules";
 const DEL = path.join(ROOT, "@deepseek-ai/dsh-client-ui-deliverables/lib/client.js");
 const OIA = path.join(ROOT, "@deepseek-ai/dsh-client-ui-open-in-app/lib/client.js");
 

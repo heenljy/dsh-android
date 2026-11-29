@@ -1,0 +1,459 @@
+/* ============================================================
+ * deephand 界面定制（内置，随 APK 发布；用户 ui-tweak.css 可覆盖）
+ *
+ * 图标的画法：全部用 CSS 的 mask + 当前主题色变量，
+ * 这样 React 重渲染也冲不掉，不会出现「闪一下站点原版图标」。
+ * 颜色变量 --dsh-surface / --dsh-border / --dsh-icon 由 ui-default.js 按主题写入。
+ * ============================================================ */
+
+:root {
+  /* 系统栏 / 键盘高度：原生在首屏展示前写入真实值（单位 CSS px）。 */
+  --dsh-sat: 0px;
+  --dsh-sab: 0px;
+  --dsh-kb: 0px;
+  /* 左右安全边距：胶囊、按钮、输入框共用同一个值，保证对齐 */
+  --dsh-edge: 16px;
+  /* 主题色：JS 会覆盖成从输入框卡片取到的真实颜色 */
+  --dsh-surface: #ffffff;
+  --dsh-border: #e8eaed;
+  --dsh-float-border: #e6e6e6;
+  --dsh-float-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --dsh-icon: #1a1d21;
+
+  /* 三个图标（mask 用，只有形状有意义） */
+  --dsh-ic-side: url("data:image/svg+xml,﻿%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%201039%201024%27%3E%3Cpath%20d=%27M48.595587%20149.835114h958.84362c17.661912%200%2031.979533-14.317621%2031.979533-31.979534s-14.317621-31.979533-31.979533-31.979533h-958.84362c-17.661912%200-31.979533%2014.317621-31.979533%2031.979533s14.317621%2031.979533%2031.979533%2031.979534zM1007.439207%20841.235689h-958.84362c-17.661912%200-31.979533%2014.317621-31.979533%2031.979533s14.317621%2031.979533%2031.979533%2031.979533h958.84362c17.661912%200%2031.979533-14.317621%2031.979533-31.979533s-14.317621-31.979533-31.979533-31.979533zM47.572242%20527.470931h958.84362c17.661912%200%2031.979533-14.317621%2031.979533-31.979533s-14.317621-31.979533-31.979533-31.979534h-958.84362c-17.661912%200-31.979533%2014.317621-31.979533%2031.979534s14.317621%2031.979533%2031.979533%2031.979533z%27%20fill=%27%231a1d21%27/%3E%3C/svg%3E");
+  --dsh-ic-files: url("data:image/svg+xml,﻿%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%201024%201024%27%3E%3Cpath%20d=%27M947.2%20969.728h-870.4c-42.496%200-76.8-34.304-76.8-76.8V131.072c0-42.496%2034.304-76.8%2076.8-76.8h449.024c42.496%200%2076.8%2034.304%2076.8%2076.8v68.608c0%2014.336%2011.264%2025.6%2025.6%2025.6H947.2c42.496%200%2076.8%2034.304%2076.8%2076.8v590.848c0%2042.496-34.304%2076.8-76.8%2076.8z%20m-870.4-864.256c-14.336%200-25.6%2011.264-25.6%2025.6v762.368c0%2014.336%2011.264%2025.6%2025.6%2025.6h870.4c14.336%200%2025.6-11.264%2025.6-25.6V302.08c0-14.336-11.264-25.6-25.6-25.6h-318.976c-42.496%200-76.8-34.304-76.8-76.8v-68.608c0-14.336-11.264-25.6-25.6-25.6H76.8z%27%20fill=%27%231a1d21%27/%3E%3Cpath%20d=%27M948.224%20155.136h-263.68c-14.336%200-25.6-11.264-25.6-25.6s11.264-25.6%2025.6-25.6h263.68c14.336%200%2025.6%2011.264%2025.6%2025.6s-11.776%2025.6-25.6%2025.6z%27%20fill=%27%231a1d21%27/%3E%3C/svg%3E");
+  --dsh-ic-back: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%201024%201024%27%3E%3Cpath%20d=%27M334.921143%20510.390857L758.491429%2086.784a32.914286%2032.914286%200%200%200-46.518858-46.518857L265.142857%20487.131429l-0.036571%200.036571a32.914286%2032.914286%200%200%200%200%2046.518857l446.866285%20446.902857a32.768%2032.768%200%200%200%2046.518858%200%2032.914286%2032.914286%200%200%200%200-46.518857L334.921143%20510.390857z%27%20fill=%27%231a1d21%27/%3E%3C/svg%3E");
+}
+
+/* ---- 1. 全屏：内容让开系统栏，背景仍然铺满 ---- */
+[class*="pI_x6G_frame"] {
+  position: relative !important;
+  padding-top: var(--dsh-sat) !important;
+  padding-bottom: max(var(--dsh-sab), var(--dsh-kb)) !important;
+  box-sizing: border-box !important;
+}
+
+/* 侧边栏是绝对定位，frame 的 padding 管不到，单独让位 */
+[class*="hHd-Xa_root"] {
+  padding-top: var(--dsh-sat) !important;
+  padding-bottom: var(--dsh-sab) !important;
+  box-sizing: border-box !important;
+}
+
+/* ---- 2. 输入框贴底 ---- */
+[class*="wSkVaW_composerSeat"] {
+  margin-top: auto !important;
+  padding-bottom: var(--dsh-sab) !important;
+  box-sizing: border-box !important;
+}
+[class*="wSkVaW_composerStack"],
+[class*="uV2eYG_root"],
+[class*="uV2eYG_dock"] {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+  box-sizing: border-box !important;
+}
+
+/* ---- 3. 会话页顶栏：整条折叠，只留两个悬浮按钮 ---- */
+[class*="wSkVaW_header"]:not([class*="Sessionless"]) {
+  position: relative !important;
+  z-index: 100 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+/* 「开始」页顶栏保留，但给状态栏让位 */
+[class*="wSkVaW_headerSessionless"] {
+  padding-top: var(--dsh-sat) !important;
+  box-sizing: border-box !important;
+}
+/* 标题、模式胶囊、对话/轨迹标签、右侧栏按钮、更多菜单 */
+[class*="wSkVaW_crumbs"],
+[class*="SVAs4q_"],
+[class*="wSkVaW_tabs"],
+[class*="wSkVaW_headerCorner"],
+[class*="wSkVaW_headerUtilities"] {
+  display: none !important;
+}
+
+/* ---- 4. 首页欢迎区：保留鲸鱼，换成自己的欢迎语 ---- */
+[class*="pXSMma_stack"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 10px !important;
+  /* 键盘弹出时这段空白要收掉，否则输入框会被顶到键盘后面 */
+  margin-bottom: max(9vh, calc(30vh - var(--dsh-kb))) !important;
+}
+[class*="pXSMma_titleGroup"] {
+  display: none !important;
+}
+[class*="pXSMma_stack"]::after {
+  content: "欢迎回来，今天要做点什么？";
+  font-size: 19px !important;
+  line-height: 1.4 !important;
+  color: var(--dsh-icon) !important;
+  letter-spacing: 0.2px;
+  text-align: center !important;
+}
+[class*="pXSMma_fishHitbox"],
+[class*="pXSMma_fishHitbox"] svg,
+[class*="pXSMma_fishHitbox"] img {
+  width: 64px !important;
+  height: 64px !important;
+}
+
+/* ---- 5. 胶囊行：文件夹贴左、对话模式贴右，两端对齐输入框 ---- */
+[class*="wSkVaW_heroWorkspaceRow"] {
+  position: relative !important;
+  padding-left: var(--dsh-edge) !important;
+  padding-right: var(--dsh-edge) !important;
+  /*
+   * 对话模式会隐藏工作区胶囊（display:none），这一行就没有流内内容了，
+   * 高度塌成 0；而「对话模式」胶囊是按本行 top:50% 绝对定位的，
+   * 行一塌它就往下掉 28px，压到输入框上。
+   * 给一个等于胶囊高度的最小高度，布局与工作模式保持一致。
+   */
+  min-height: 28px !important;
+}
+[class*="cubgiG_menuAnchor"] {
+  position: absolute !important;
+  right: var(--dsh-edge) !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+/* ---- 6. 顶部渐变：用 mask 让内容自己淡出（不再叠图层） ---- */
+/*
+ * 顶部渐变：状态栏那条带子必须完全不透光。
+ * 之前从 sat-12 就开始淡入，结果 28~40px 这一段内容会露在状态栏图标后面。
+ */
+/*
+ * 第一条消息整体下移：光靠遮罩只是「看不见」，气泡仍然是贴着顶的，
+ * 用户看到的是被裁掉一截。这里给滚动容器加顶部内边距，
+ * 让内容从状态栏下方开始排；输入框是 margin-top:auto 贴底，不受影响。
+ */
+[class*="wSkVaW_scrollBody"] {
+  padding-top: calc(var(--dsh-sat) + 6px) !important;
+  box-sizing: border-box !important;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) calc(var(--dsh-sat) + 4px),
+    rgba(0, 0, 0, 1) calc(var(--dsh-sat) + 64px)
+  ) !important;
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) calc(var(--dsh-sat) + 4px),
+    rgba(0, 0, 0, 1) calc(var(--dsh-sat) + 64px)
+  ) !important;
+}
+
+/* ---- 7. 文件页：标签栏整条去掉（返回按钮由 JS 插入） ---- */
+[class*="_tabHostHeader_"],
+[class*="_tabStrip_"],
+[class*="_stripChrome_"] {
+  display: none !important;
+}
+
+/* ---- 8. 侧边栏：去掉「导出会话日志」，账号行保留 ---- */
+[class*="hHd-Xa_footerActions"] {
+  display: none !important;
+}
+
+/* ---- 9. 悬浮按钮：外框 + 图标全部由 CSS 画，React 重渲染不会闪 ---- */
+[data-mobile-nav="toggle"],
+[data-mobile-nav="files"],
+[class*="pI_x6G_frame"] > button,
+#dsh-back {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  border: 1px solid var(--dsh-float-border) !important;
+  background-color: var(--dsh-surface) !important;
+  background-image: none !important;
+  box-shadow: var(--dsh-float-shadow) !important;
+  overflow: hidden !important;
+}
+/*
+ * 藏掉站点自带的图标。注意必须精确到这两个按钮：
+ * 整个应用外层也带 data-mobile-nav="frame"，用 [data-mobile-nav] svg
+ * 会把输入框等所有图标一起藏掉（踩过）。
+ */
+[data-mobile-nav="toggle"] svg,
+[data-mobile-nav="files"] svg,
+[class*="pI_x6G_frame"] > button svg {
+  display: none !important;
+}
+/* 用 ::after + mask 画自己的图标，颜色跟随主题 */
+[data-mobile-nav="toggle"]::after,
+[data-mobile-nav="files"]::after,
+[class*="pI_x6G_frame"] > button::after,
+#dsh-back::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  pointer-events: none !important;
+  background-color: var(--dsh-icon) !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+}
+[data-mobile-nav="toggle"]::after,
+[class*="pI_x6G_frame"] > button::after,
+#dsh-back::after {
+  -webkit-mask-image: var(--dsh-ic-side) !important;
+  mask-image: var(--dsh-ic-side) !important;
+  -webkit-mask-size: 15px 15px !important;
+  mask-size: 15px 15px !important;
+}
+[data-mobile-nav="files"]::after {
+  -webkit-mask-image: var(--dsh-ic-files) !important;
+  mask-image: var(--dsh-ic-files) !important;
+  -webkit-mask-size: 16px 16px !important;
+  mask-size: 16px 16px !important;
+}
+#dsh-back::after {
+  -webkit-mask-image: var(--dsh-ic-back) !important;
+  mask-image: var(--dsh-ic-back) !important;
+}
+/* 返回按钮的方向：图标是左箭头，直接复用 */
+
+/* ---- 10. 设置浮层：让开状态栏，标签栏和下方内容留出空隙 ---- */
+/* 绝对定位参照的是 padding box，给浮层加 padding 不会推子元素，只能直接算 top */
+[class*="VOzbGW_panel"] {
+  top: calc(12px + var(--dsh-sat)) !important;
+  max-height: calc(100% - var(--dsh-sat) - 24px) !important;
+}
+/*
+ * 标签栏的横向滚动条（那条细滑块）位置由 navList 的 padding-bottom 决定：
+ * 滚动容器把滚动条画在 padding box 底边，padding 越大滑块越靠下。
+ * 必须用 ~= 精确匹配 token —— [class*="VOzbGW_nav"] 会连 navCell（标签按钮）
+ * 一起匹配，给按钮加上下内边距会把文字顶偏（踩过两次）。
+ */
+[class~="VOzbGW_navList"] {
+  padding-bottom: 18px !important;
+}
+
+/* ---- 11. 本对话文件面板（A11）---- */
+#dsh-files {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: none;
+}
+#dsh-files.dsh-open {
+  display: block;
+}
+#dsh-files .dsh-files-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+}
+#dsh-files .dsh-files-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsh-surface);
+  color: var(--dsh-icon);
+  border-radius: 18px 18px 0 0;
+  border-top: 1px solid var(--dsh-border);
+  padding: 14px 16px calc(16px + var(--dsh-sab));
+  box-sizing: border-box;
+}
+#dsh-files .dsh-files-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 600;
+  padding-bottom: 10px;
+}
+#dsh-files .dsh-files-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+#dsh-files .dsh-files-list {
+  overflow: auto;
+  flex: 1;
+}
+#dsh-files .dsh-file-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+}
+#dsh-files .dsh-file-row:active {
+  background: rgba(127, 127, 127, 0.16);
+}
+#dsh-files .dsh-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 1;
+  padding: 12px 10px;
+  margin: 2px 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 14px;
+}
+#dsh-files .dsh-file-dl {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--dsh-border);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+}
+#dsh-files .dsh-file-dl:active {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.2);
+}
+#dsh-files .dsh-file:active {
+  background: rgba(127, 127, 127, 0.18);
+}
+#dsh-files .dsh-file-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dsh-files .dsh-file-meta {
+  font-size: 12px;
+  opacity: 0.6;
+  white-space: nowrap;
+}
+#dsh-files .dsh-files-empty {
+  padding: 22px 6px;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.6;
+}
+#dsh-files .dsh-files-hint {
+  padding-top: 8px;
+  font-size: 12px;
+  opacity: 0.5;
+  text-align: center;
+}
+/* 轻提示 */
+#dsh-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + var(--dsh-sab));
+  transform: translateX(-50%) translateY(8px);
+  z-index: 500;
+  max-width: 80%;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(20, 20, 22, 0.92);
+  color: #fff;
+  font-size: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+#dsh-toast.dsh-toast-on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 右侧栏（文件预览）：内容让开状态栏 */
+[class*="pI_x6G_rightbarCol"] {
+  padding-top: var(--dsh-sat) !important;
+  box-sizing: border-box !important;
+}
+
+/* 右侧栏 / 文件预览的宿主：整体让开状态栏（注意 _tabHostBody_ 不含 _tabHost_） */
+[class*="_tabHost_"] {
+  padding-top: var(--dsh-sat) !important;
+  box-sizing: border-box !important;
+}
+
+/* 文件预览：悬浮返回按钮（预览自带的那种被标签条规则隐藏了） */
+.dsh-preview-back {
+  position: fixed !important;
+  right: 16px !important;
+  top: calc(var(--dsh-sat) + 47px) !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  border-radius: 50% !important;
+  border: 1px solid var(--dsh-float-border) !important;
+  background: var(--dsh-surface) !important;
+  color: var(--dsh-icon) !important;
+  z-index: 300 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: var(--dsh-float-shadow) !important;
+  padding: 0 !important;
+}
+.dsh-preview-back::after {
+  content: '' !important;
+  display: block !important;
+  width: 16px !important;
+  height: 16px !important;
+  background-color: currentColor !important;
+  -webkit-mask-image: var(--dsh-ic-back) !important;
+  mask-image: var(--dsh-ic-back) !important;
+  -webkit-mask-size: contain !important;
+  mask-size: contain !important;
+  -webkit-mask-repeat: no-repeat !important;
+  mask-repeat: no-repeat !important;
+  -webkit-mask-position: center !important;
+  mask-position: center !important;
+}
+
+/* ---- 面板页（插件 / 自动化任务等）：标题行占满宽度，并让开悬浮按钮 ---- */
+/* 排除 _pageHeading：_[class*] 子串会把两者一起匹配，padding 会叠两次 */
+[class*="_pageHead"]:not([class*="_pageHeading"]) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  padding-top: 80px !important;
+}
+[class*="_pageHeading"],
+[class*="_pageTitle"],
+[class*="_pageHead"] h1,
+[class*="_pageHead"] h2,
+[class*="_pageHead"] h3,
+[class*="_pageHeading"] h1,
+[class*="_pageHeading"] h2,
+[class*="_pageHeading"] h3 {
+  margin-left: 0 !important;
+}
+

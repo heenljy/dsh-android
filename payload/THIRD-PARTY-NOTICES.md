@@ -13,14 +13,17 @@
 
 ## 1. 随 APK 分发的第三方插件
 
-### 1.1 `dsh-screen-operate` 0.1.5 — 许可待作者确认
+### 1.1 `dsh-screen-operate` 0.1.5 — 来源与许可均未确认
 
 - 在本 App 里的用途：本机识屏与操作（`screen_look` / `screen_act` /
   `screen_loop`），是 App 的核心功能；只在设备本地取帧与注入手势，不上传屏幕。
-- 许可状态：**待作者确认**。`package.json` 没有 `license` 字段，包内也没有
-  `LICENSE` / `COPYING` 文件，因此这里不能替作者声明任何许可。在作者给出明确
-  许可之前，它是「随 App 一起构建的第一方代码」，**不构成对外再分发授权**；
-  第三方若要把这个包单独拿出来用，需要先联系作者。
+- **来源**：0.1.4 基线随**上游作者的 APK 载荷**分发，从未在上游仓库中以源码形式公开；
+  0.1.5 是在该基线上修改而来。插件包内没有作者、仓库地址或版权行。
+- **许可状态：未确认。** `package.json` 没有 `license` 字段，包内也没有
+  `LICENSE` / `COPYING`。上游仓库的 `THIRD-PARTY.md` 与 `README.md` 同样把它标注为
+  「**未声明 —— 许可待作者确认**」，`docs/HANDOVER.md` 亦然。
+- 因此本项目**不**对该插件声明 MIT，也不把它纳入 `LICENSE` 的覆盖范围；
+  随 APK 原样分发，**不构成对第三方的再分发授权**。第三方若要单独使用，需自行联系作者。
 - 位置：`dsh/node_modules/dsh-screen-operate/`（含 `OWNER.md`、`HANDOFF.md`）。
 
 ### 1.2 `dsh-web-mobile` 3.0.5 — MIT
@@ -312,6 +315,15 @@ BSD-3-Clause 版权声明与免责声明（不再构成二进制再分发）。�
   cd /data/user/0/com.dsh.android/files/runtime/dsh/node_modules
   find . -maxdepth 3 -iname 'LICENSE*' -o -maxdepth 3 -iname 'COPYING*'
   ```
-- **bionic Node 运行时与系统工具**（`usr/`）：Node.js（MIT）、bash
-  （GPL-3.0-or-later）、ripgrep（MIT/Unlicense）、busybox（GPL-2.0）等，
-  来自 Termux 的 bionic 构建。
+- **bionic Node 运行时与系统工具**（`usr/`）：Node.js 24.18.0（MIT）、bash 5.3.20(1)
+  （GPL-3.0-or-later）、coreutils（GPL-3.0-or-later）、busybox 1.38.0（GPL-2.0）、
+  ripgrep 14.x（MIT / Unlicense），全部来自 Termux 的 bionic 构建。
+  源码获取方式与二进制 SHA256 见仓库 `SOURCE-OFFER.md`；许可全文见 `licenses/`。
+- **ripgrep**：二进制本身不带许可文件，许可文本由仓库提供：
+  `licenses/ripgrep-MIT.txt`、`licenses/ripgrep-UNLICENSE.txt`。
+- **libvips 8.18.7**（`@img/sharp-libvips-linux-arm64`，LGPL-3.0-or-later）：
+  作为独立动态库分发（`lib/libvips-cpp.so.8.18.7`），未被静态链接进本项目代码；
+  许可全文见 `licenses/LGPL-3.0.txt`，替换方式见 `SOURCE-OFFER.md` §4。
+  该 npm 包自身不带 LICENSE 文件。
+- **`@deepseek-ai/libreoffice-kit` 0.2.3**：MPL-2.0，包内 `LICENSE` + `NOTICE` 齐全，
+  文件未做修改。

@@ -32,6 +32,8 @@ final class DiagnosticServer {
     private final File filesDir;
     private volatile int port = -1;
     private Thread thread;
+    private volatile boolean stopped;
+    private ServerSocket activeServer;
 
     DiagnosticServer(File filesDir) {
         this.filesDir = filesDir;
@@ -41,15 +43,21 @@ final class DiagnosticServer {
         return port;
     }
 
-    void start() {
+    synchronized void start() {
+        if (thread != null || stopped) return;
         thread = new Thread(new Runnable() {
             @Override
             public void run() {
                 for (int candidate : PORTS) {
+                    if (stopped) return;
                     ServerSocket server = null;
                     try {
                         server = new ServerSocket(candidate, 4, InetAddress.getByName("127.0.0.1"));
-                        port = candidate;
+                        synchronized (DiagnosticServer.this) {
+                            if (stopped) { server.close(); return; }
+                            activeServer = server;
+                            port = candidate;
+                        }
                         Log.i(TAG, "diagnostics on http://127.0.0.1:" + candidate + "/");
                         serve(server);
                         return;
@@ -70,8 +78,17 @@ final class DiagnosticServer {
         thread.start();
     }
 
+    synchronized void close() {
+        stopped = true;
+        port = -1;
+        if (activeServer != null) {
+            try { activeServer.close(); } catch (IOException ignored) {}
+            activeServer = null;
+        }
+    }
+
     private void serve(ServerSocket server) {
-        while (!server.isClosed()) {
+        while (!stopped && !server.isClosed()) {
             Socket socket = null;
             try {
                 socket = server.accept();

@@ -23,7 +23,7 @@ android  deepseek  dsh  ai-agent  nodejs  bionic  termux  webview  android-app  
 
 ## 首次发布说明（Release Notes）
 
-**标题**：`v1.0.1 — DSH for Android 1.0.1（内嵌 DSH 0.2.0-rc.2）`
+**标题**：`v1.0.24 — DSH for Android 1.0.24（内嵌 DSH 0.2.1-rc.2）`
 
 ```markdown
 把 DeepSeek Harness 完整移植到 Android，做成一个**自带运行时**的独立应用。
@@ -50,7 +50,7 @@ android  deepseek  dsh  ai-agent  nodejs  bionic  termux  webview  android-app  
 
 - **无法上架 Google Play**：`targetSdk` 必须是 28，原因见 docs/PITFALLS.md
 - **无 iOS 支持**：iOS 不允许 fork/exec，本方案根本性不适用
-- **APK 体积约 130–180 MB**：内嵌了完整的 Node 运行时
+- **APK 体积约 234 MB**：内嵌了完整的 Node 运行时（解压后约 600 MB）
 - **首次启动需解包约 6 秒**（一次性）
 - **原生模块不可用**：任何依赖预编译 `.node` 的 npm 包都不存在 Android 版本
 
@@ -79,7 +79,7 @@ android  deepseek  dsh  ai-agent  nodejs  bionic  termux  webview  android-app  
    tag 里的 VERSION 是否与 tag 名一致、manifest 是否与 VERSION 同步、工作区是否干净。
    这个校验是**机械的**，因为同类错误本项目已经犯过三次，每次都是手工疏忽。
 4. **用 tag 指向的那个提交重新构建一次，比对 APK 摘要** —— 否则发布物与源码可能不一致。
-   这个项目就犯过：v1.0.1 的 tag 指向 `0c0b1414`，而实际发布的 APK 里含 `4ba31820` 才有的改动。
+   这个项目早期就犯过：某个 tag 指向的提交与实际发布的 APK 内容不一致（APK 里含了 tag 之后才有的改动）。
 4. 提交、打 tag、推
 5. 建 Release，上传 APK，附上 GPL 对应源码链接
 6. 装包后跑一遍验证清单（见 Release 说明）
@@ -89,15 +89,15 @@ android  deepseek  dsh  ai-agent  nodejs  bionic  termux  webview  android-app  
 单一真相来源是仓库根目录的 **`VERSION`**：
 
 ```
-APP_VERSION=1.0.1            本项目版本，与 Git tag 一致
+APP_VERSION=1.0.24           本项目版本，与 Git tag 一致
 APP_VERSION_CODE=10001       主*10000 + 次*100 + 修订
-DSH_VERSION=0.2.0-rc.2       内嵌的 DeepSeek Harness 版本
+DSH_VERSION=0.2.1-rc.2       内嵌的 DeepSeek Harness 版本
 ```
 
-- APK `versionName` = **`1.0.1+dsh.0.2.0-rc.2`**（SemVer 的 build metadata 位置放 DSH 版本）
-- 产物名 = `DSH-Android-v1.0.1-dsh0.2.0-rc.2.apk`
-- Release tag = `v1.0.1`
-- 应用启动日志里有一行 `versions: app 1.0.1 · dsh 0.2.0-rc.2`
+- APK `versionName` = **`1.0.24+dsh.0.2.1-rc.2`**（SemVer 的 build metadata 位置放 DSH 版本）
+- 产物名 = `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`
+- Release tag = `v1.0.24`
+- 应用启动日志里有一行 `versions: app 1.0.24 · dsh 0.2.1-rc.2`
 
 发新版时**只改 `VERSION` 一个文件**，其余（manifest、APK 名、日志）都会跟着走。
 
@@ -116,7 +116,7 @@ DSH_VERSION=0.2.0-rc.2       内嵌的 DeepSeek Harness 版本
 
 ## 发布 APK 的正确方式
 
-**不要把 APK 提交进仓库**（180 MB，且内含 GPL 组件）。
+**不要把 APK 提交进仓库**（约 234 MB，且内含 GPL 组件）。
 
 放进 **Releases**，并在发布说明里附上：
 

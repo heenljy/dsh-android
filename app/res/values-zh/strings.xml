@@ -9,7 +9,12 @@
     <string name="version">版本 %1$s</string>
     <string name="version_unknown">版本 未知</string>
     <string name="starting_runtime">正在启动内置运行环境…</string>
-    <string name="back_to_app">返回界面</string>
+    <string name="launcher_subtitle">本地运行环境 · 状态与诊断</string>
+    <string name="runtime_status_section">运行状态</string>
+    <string name="device_access_section">设备能力</string>
+    <string name="tools_section">常用工具</string>
+    <string name="back_to_app">进入工作区</string>
+    <string name="enter_workspace_starting">工作区启动中…</string>
     <string name="change_background">换背景图</string>
     <string name="grant_root_access">授予 root 权限</string>
     <string name="grant_file_access">授予文件访问</string>

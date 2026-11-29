@@ -56,6 +56,9 @@ public class NodeServer extends Service {
         void onReady(String url, String token);
 
         void onExit(int code);
+
+        /** 首次解包进度 0–100（按已解出的条目数 / 打包时的条目总数）。 */
+        void onExtractProgress(int percent);
     }
 
     public static final String ACTION_START = "com.dsh.android.START";
@@ -128,6 +131,16 @@ public class NodeServer extends Service {
         }
     }
 
+    /** 首次解包进度扇出。前台没有监听者时静默丢弃。 */
+    private static void notifyExtractProgress(int percent) {
+        for (Listener l : LISTENERS) {
+            try {
+                l.onExtractProgress(percent);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     /** Fan a line out to listeners and to the on-disk log the diagnostics page reads. */
     private void logLine(String line) {
         DiagnosticServer.appendLog(getFilesDir(), line);
@@ -188,6 +201,7 @@ public class NodeServer extends Service {
 
     @Override
     public void onDestroy() {
+        if (diagnostics != null) diagnostics.close();
         /*
          * A stop the app asked for takes the runtime with it; a teardown it did not
          * ask for does not.
@@ -302,6 +316,7 @@ public class NodeServer extends Service {
         if (tarballs == null || tarballs.length == 0) {
             return;
         }
+        java.util.Arrays.sort(tarballs);
         for (File tarball : tarballs) {
             if (!tarball.getName().endsWith(".tgz")) {
                 continue;
@@ -329,17 +344,7 @@ public class NodeServer extends Service {
                     logLine("plugin " + tarball.getName() + ": no package name, skipped");
                     continue;
                 }
-                File target = new File(modules, name);
-                if (target.exists()) {
-                    logLine("plugin " + name + " already installed");
-                    continue;
-                }
-                Process p = new ProcessBuilder("/system/bin/cp", "-a",
-                        root.getAbsolutePath(), target.getAbsolutePath())
-                        .redirectErrorStream(true).start();
-                int rc = waitForExit(p, 120000);
-                logLine("installed plugin " + name + " from " + tarball.getName()
-                        + " (" + count[0] + " entries, rc=" + rc + ")");
+                installPluginDirectory(modules, root, name, readPackageVersion(manifest));
             } catch (Throwable t) {
                 logLine("plugin " + tarball.getName() + " failed: " + t);
             } finally {
@@ -355,7 +360,7 @@ public class NodeServer extends Service {
      * 一变，真机升级就要重新解包 600MB（几分钟＋失败风险）。插件只有几十 KB，走
      * profile（用户状态）就能"升级自带、热替换方便"，同时载荷字节保持不变。
      *
-     * 幂等：目标已存在且 package.json 的 version 相同就跳过；不同则先删再装
+     * 幂等：只自动升级稳定语义版本；先完整复制，再替换，保留失败回滚目录
      * —— 自带插件跟着 APK 走，用户不该在设置页看到一个过期版本。
      */
     private void installAssetsPlugins(File web) {
@@ -398,27 +403,62 @@ public class NodeServer extends Service {
                     logLine("bundled plugin " + entry + ": no package name, skipped");
                     continue;
                 }
-                File target = new File(modules, name);
-                if (target.isDirectory()) {
-                    String installed = readPackageVersion(new File(target, "package.json"));
-                    if (version != null && version.equals(installed)) {
-                        logLine("bundled plugin " + name + " " + version + " already installed");
-                        continue;
-                    }
-                    logLine("bundled plugin " + name + ": updating " + installed + " -> " + version);
-                    deleteRecursive(target);
-                }
-                Process p = new ProcessBuilder("/system/bin/cp", "-a",
-                        root.getAbsolutePath(), target.getAbsolutePath())
-                        .redirectErrorStream(true).start();
-                int rc = waitForExit(p, 120000);
-                logLine("bundled plugin " + name + " (" + version + ") installed from assets/plugins/"
-                        + entry + " (" + count[0] + " entries, rc=" + rc + ")");
+                installPluginDirectory(modules, root, name, version);
             } catch (Throwable t) {
                 logLine("bundled plugin " + entry + " failed: " + t);
             } finally {
                 deleteRecursive(staging);
             }
+        }
+    }
+
+    /** Only stable semantic versions are automatically ordered; unknown versions are preserved. */
+    private int comparePluginVersions(String next, String current) {
+        if (next == null || current == null || !next.matches("[0-9]+[.][0-9]+[.][0-9]+")
+                || !current.matches("[0-9]+[.][0-9]+[.][0-9]+")) return 0;
+        String[] a = next.split("[.]"), b = current.split("[.]");
+        for (int i = 0; i < 3; i++) {
+            int c = new java.math.BigInteger(a[i]).compareTo(new java.math.BigInteger(b[i]));
+            if (c != 0) return c;
+        }
+        return 0;
+    }
+
+    /** Copy completely before swapping. A previous directory survives interrupted replacement. */
+    private void installPluginDirectory(File modules, File source, String name, String version) throws Exception {
+        if (name == null || !name.matches("(?:@[a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-][a-zA-Z0-9._-]*"))
+            throw new IOException("invalid plugin name");
+        File target = new File(modules, name);
+        File parent = target.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create plugin parent");
+        String base = modules.getCanonicalPath() + File.separator;
+        if (!target.getCanonicalPath().startsWith(base)) throw new IOException("plugin outside modules");
+        File previous = new File(parent, "." + target.getName() + ".previous");
+        File pending = new File(parent, "." + target.getName() + ".pending");
+        if (previous.exists()) {
+            if (!target.exists()) {
+                if (!previous.renameTo(target)) throw new IOException("cannot recover previous plugin");
+            } else deleteRecursive(previous);
+        }
+        if (target.exists() && comparePluginVersions(version, readPackageVersion(new File(target, "package.json"))) <= 0) {
+            logLine("plugin " + name + ": keeping installed version (incoming " + version + ")");
+            return;
+        }
+        deleteRecursive(pending);
+        try {
+            Process copy = new ProcessBuilder("/system/bin/cp", "-a", source.getAbsolutePath(), pending.getAbsolutePath())
+                    .redirectErrorStream(true).start();
+            if (waitForExit(copy, 120000) != 0 || !name.equals(readPackageName(new File(pending, "package.json"))))
+                throw new IOException("plugin staging copy failed");
+            if (target.exists() && !target.renameTo(previous)) throw new IOException("cannot preserve previous plugin");
+            if (!pending.renameTo(target)) {
+                if (previous.exists() && !previous.renameTo(target)) throw new IOException("plugin rollback pending at " + previous);
+                throw new IOException("cannot activate plugin");
+            }
+            deleteRecursive(previous);
+            logLine("installed plugin " + name + " " + version);
+        } finally {
+            deleteRecursive(pending);
         }
     }
 
@@ -482,6 +522,7 @@ public class NodeServer extends Service {
         migrateLegacyHome();
         if (want.equals(have) && dshEntry().isFile()) {
             logLine("runtime already extracted");
+            notifyExtractProgress(100);
             sPreparing = false;
             return;
         }
@@ -554,6 +595,12 @@ public class NodeServer extends Service {
                     if (count[0] % 2000 == 0) {
                         postNotification("Extracting runtime", count[0] + " entries");
                     }
+                    // 每 200 项报一次进度，够平滑又不至于把 UI 线程刷爆
+                    if (count[0] % 200 == 0 && BuildConfig.RUNTIME_ENTRIES > 0) {
+                        int pct = (int) Math.min(99L,
+                                count[0] * 100L / BuildConfig.RUNTIME_ENTRIES);
+                        notifyExtractProgress(pct);
+                    }
                 }
             }, new TarExtractor.Checkpoint() {
                 @Override
@@ -571,6 +618,7 @@ public class NodeServer extends Service {
             counting.close();
         }
         long ms = System.currentTimeMillis() - start;
+        notifyExtractProgress(100);
         File nodeCheck = new File(binDir(), "node");
         logLine("extracted " + count[0] + " entries in " + (ms / 1000) + "s");
         logLine("node: exists=" + nodeCheck.isFile()
@@ -840,6 +888,11 @@ public class NodeServer extends Service {
 
     private static final String[][] CLIENT_ROWS = {
             {"dsh-web-mobile", "dsh-web-mobile"},
+            /*
+             * deephand：把右侧栏的文档预览能力暴露成 window.__dshOpenPreview，
+             * 让注入脚本能打开 App 自带的预览（docx/pdf/xlsx/md/图片/代码）。
+             */
+            {"deephand-preview", "dsh-deephand-preview"},
     };
 
     /**
@@ -2532,6 +2585,13 @@ public class NodeServer extends Service {
          * session was in -- so canonicalize once, here, and use it everywhere.
          */
         File cwd = canonical(workspace);
+        // Chat sessions need a registered Workspace so they remain visible in the
+        // sidebar, but they must not share the work-mode directory.  The client
+        // registers this private hidden directory as the dedicated "对话" Workspace.
+        File chatWorkspace = new File(home, ".dsh-chat");
+        if (!chatWorkspace.mkdirs() && !chatWorkspace.isDirectory()) {
+            throw new IOException("cannot create chat workspace");
+        }
         logLine("workspace: " + cwd.getAbsolutePath()
                 + (cwd.getAbsolutePath().equals(workspace.getAbsolutePath())
                 ? "" : " (canonical of " + workspace.getAbsolutePath() + ")"));
@@ -2658,7 +2718,7 @@ public class NodeServer extends Service {
                         }
                         logLine(stamp() + " " + line);
                         String url = extractUrl(line);
-                        if (url != null) {
+                        if (url != null && portOf(url) == port) {
                             sUrl = url;
                             sToken = tokenOf(url);
                             int announced = portOf(url);
@@ -2706,7 +2766,15 @@ public class NodeServer extends Service {
             end++;
         }
         String url = line.substring(i, end);
-        return url.startsWith("http://127.0.0.1:") ? url : null;
+        try {
+            java.net.URI parsed = new java.net.URI(url);
+            String token = tokenOf(url);
+            return "127.0.0.1".equals(parsed.getHost()) && "/".equals(parsed.getPath())
+                    && parsed.getPort() > 0 && parsed.getPort() <= 65535
+                    && token != null && !token.isEmpty() ? url : null;
+        } catch (java.net.URISyntaxException invalid) {
+            return null;
+        }
     }
 
     /** The port in a loopback URL, or -1. */

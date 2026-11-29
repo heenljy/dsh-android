@@ -43,16 +43,16 @@ final class LauncherTheme {
 
     // ---- defaults: a deep-blue console, a shade brighter than the Web shell --
     int bg = 0xFF0B1220;
-    int card = 0xFF16223C;
-    int cardPressed = 0xFF1E2C4A;
-    int stroke = 0xFF2A3A5C;
-    int primary = 0xFF4D6BFE;   // DeepSeek blue
-    int text = 0xFFEAF0FA;
-    int dim = 0xFF93A4BF;
+    int card = 0xFF111827;
+    int cardPressed = 0xFF1F2937;
+    int stroke = 0xFF253044;
+    int primary = 0xFF4F6BFF;   // DeepSeek blue
+    int text = 0xFFF3F4F6;
+    int dim = 0xFF9CA3AF;
     int ok = 0xFF4ADE80;
     int warn = 0xFFFBBF24;
     int err = 0xFFF87171;
-    int log = 0xFFA8C0DC;
+    int log = 0xFFB4C0D4;
 
     /**
      * Opacity of the background image.

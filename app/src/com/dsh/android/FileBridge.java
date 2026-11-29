@@ -66,9 +66,42 @@ public class FileBridge extends ContentProvider {
         return "application/octet-stream";
     }
 
+    /**
+     * 让接收方（QQ 等）能查到文件名和大小。
+     *
+     * 只实现 openFile/getType 时，很多应用会先用 OpenableColumns 查询生成分享项；
+     * 拿到 null 就直接判定「文件不存在」。这里回一行 DISPLAY_NAME/SIZE。
+     */
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
-        return null;
+        String path = uri == null ? null : uri.getPath();
+        if (path == null) {
+            return null;
+        }
+        File file = new File(path);
+        if (!file.isFile()) {
+            return null;
+        }
+        String[] cols = projection != null && projection.length > 0
+                ? projection
+                : new String[]{android.provider.OpenableColumns.DISPLAY_NAME,
+                               android.provider.OpenableColumns.SIZE};
+        android.database.MatrixCursor cursor = new android.database.MatrixCursor(cols);
+        Object[] row = new Object[cols.length];
+        for (int i = 0; i < cols.length; i++) {
+            String col = cols[i];
+            if (android.provider.OpenableColumns.DISPLAY_NAME.equals(col)) {
+                row[i] = file.getName();
+            } else if (android.provider.OpenableColumns.SIZE.equals(col)) {
+                row[i] = file.length();
+            } else if ("_data".equals(col)) {
+                row[i] = file.getAbsolutePath();
+            } else {
+                row[i] = null;
+            }
+        }
+        cursor.addRow(row);
+        return cursor;
     }
 
     @Override

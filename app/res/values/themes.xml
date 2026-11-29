@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 继承平台 NoActionBar，只把窗口底色换掉：
+         系统启动窗口（Android 12 的 SplashScreen）用的是 windowBackground，
+         设成和启动页一样的深色，点图标后就不会先闪一块别的颜色。 -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+    </style>
+</resources>
