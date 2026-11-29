@@ -1,392 +1,345 @@
 [English](README.en.md) | 中文
 # DSH for Android
 
-把 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh)（下称 DSH）打包成**独立 Android 应用**。
+把官方 [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh)（下称 DSH）移植并封装成**独立 Android 应用**。
 
-装一个 APK 就能用：**不需要 Termux、不需要 proot、不需要电脑**。运行时（Node、bash、ripgrep、coreutils）全部内嵌在 APK 里。
-设备操控（看屏幕/点按/输入）需要一条提权通道。**不装任何东西也能用**：打开无障碍 + 授权一次投屏即可；想要更省事可以装 Shizuku；有 root 也支持。详见[「设备能力」](#设备能力零安装优先shizuku-次之root-最后)。
+本项目做的是**移植与封装**：内嵌一套可在 Android 应用沙箱里运行的 Node 运行时，让上游 DSH 的 Web 界面与 agent 能力在手机上直接可用；在此之上补了一整套 Android 侧的设备控制、文件桥接、外观与自更新能力。
 
-> **状态**：可用。已在 Android 17 设备上验证（截屏、点按、文件读写、图片上传、插件系统均正常）。
-> **代价**：`targetSdk` 必须是 28，因此**无法上架 Google Play**。原因见 [docs/PITFALLS.md](docs/PITFALLS.md)。
+装一个 APK 就能用：不需要 Termux、不需要 proot、不需要 root、不需要电脑。
 
-| 当前版本 | |
+> **状态**：可用。已在 Android 17 设备上验证（页面加载、会话、图片上传、插件加载、文件读写、截屏与点按）。
+> **代价**：`targetSdk` 只能是 28，因此**无法上架 Google Play**。原因见 [docs/PITFALLS.md](docs/PITFALLS.md)。
+
+| 版本（取自 `VERSION`） | |
 |---|---|
 | 本项目 | **1.0.24**（`versionCode` 10024） |
 | 内嵌 DSH | **0.2.1-rc.2** |
 | `versionName` | `1.0.24+dsh.0.2.1-rc.2` |
-| APK | `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`，约 **234 MB**（解压后运行时约 600 MB） |
+| 构建产物 | `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`（约 234 MB，解压后运行时约 600 MB） |
 
 ---
 
-## 这个仓库不包含什么
+## 1. 项目简介
 
-- **不包含记忆插件**（`dsh-memory` / `tan-memory`）。那是一个独立项目，与本 App 分开维护、分开发布，需要时自行安装。
-- **不包含第三方插件源码**。APK 里随载荷打包的两个插件，许可与义务见[「许可」](#许可)一节。
-- **不包含签名密钥**。`*.jks` / `*.keystore` 已在 `.gitignore` 中排除。
+官方 DSH 是运行在桌面 Linux/macOS 上的 Node 应用。Android 上没有 glibc，普通 app 也无法 fork 出子进程执行任意二进制，所以"把 DSH 原样装上去"并不成立。
 
----
+本项目的做法是：
 
-## 它长什么样
+1. 用 **Termux 的 bionic 构建**（node / bash / ripgrep + 必需动态库）作为运行时——它是唯一能在 Android 应用沙箱里真正执行 JavaScript 的一种；
+2. 把运行时和 `@deepseek-ai/dsh` 及其依赖打成 `assets/runtime.tar.gz` 塞进 APK；
+3. 应用启动时把它解包到私有目录，再以子进程方式拉起 `dsh web`；
+4. 用一个 WebView 承载上游的 Web 界面，并在 Java 侧补齐 DSH 在 Android 上缺失的能力（文件选择、分享打开、截图与手势、语音、自更新）。
 
-- **WebView 里是真正的 DSH Web 界面**——不是重写的，是同源代码
-- 主界面、插件、皮肤、agent 全部跟桌面端一致
-- 额外内置一块**设备控制接口**（截屏 / 点按 / 滑动 / 输入 / OCR / 启动应用），走 `su` 通道
-- 会话、附件、凭据都存在应用私有目录，升级不丢
-- 启动时那块**原生控制台也能换色、加背景图**，改手机上的一个文本文件即可，不用重新打包
+**分工边界**（这一点很重要）：
 
----
+| 层 | 谁做的 | 在本项目里的形态 |
+|---|---|---|
+| DSH 本体（agent、会话、工具、Web UI） | 上游 DeepSeek，MIT | 原样内嵌，不改其产品功能 |
+| Node / bash / coreutils 等运行时 | Termux 构建，各自许可 | 原样内嵌 |
+| **Android 移植与封装** | **本项目** | `app/`（Java）、`scripts/`（构建链）、`patches/`（平台适配补丁）、`tools/` |
+| 手机端界面布局、识屏操作等插件 | 第三方或本项目，见第 13 节 | 随载荷分发，源码不在本仓库 |
 
-## 启动界面外观
-
-App 启动后先显示的是原生控制台（标题 / 状态 / 按钮 / 运行日志），它读手机上的配置：
-
-```ini
-# /sdcard/DSH/launcher/theme.conf
-background   = /sdcard/Pictures/wallpaper.jpg   # 也可以只丢一张 bg.jpg 到同目录
-scrim        = 0.62      # 背景图不透明度（压暗蒙版）
-card_opacity = 0.88      # 面板/卡片不透明度，有背景图时才有意义
-bg           = #0B1220   # 底色，也是图片的兜底色
-card         = #111827
-primary      = #4F6BFF
-text         = #F3F4F6
-```
-
-改完**下次启动生效**。没授权 / 图读不出来时自动退回纯色，界面照常工作。
-App 首次运行会写一份带全部键和默认值的 `theme.example.conf` 供照抄。
-完整键表、失败回退、排查表见 **[docs/APPEARANCE.md](docs/APPEARANCE.md)**。
+> 本项目**不重新实现** DSH 的 agent、会话管理或工具系统，也不把这些上游能力算作本项目的贡献。
 
 ---
 
-## 快速开始
+## 2. 核心功能
 
-### 前置
+**移植与运行时**
 
-- Linux 构建机（x86_64 或 aarch64 均可）
-- JDK 21
-- `android-sdk/build-tools/29.0.3`（提供 `aapt2` / `zipalign` / `apksigner`）
-- **D8**（R8 发行包里的 `r8.jar`，dex 由它生成；`dalvik-exchange`/dx 编不了 Shizuku 的 invokedynamic）
-- Android platform jar（**API 30**）
-- Node.js（用于 `install-dsh.sh` 拉包）
+- 内嵌 bionic 运行时（Node、bash、ripgrep、核心工具链），APK 自包含
+- 启动时解包到私有目录并以子进程运行 `dsh web`；升级时用「改名挪走」而非原地删除，避免 `EACCES` 卡死
+- 版本双层可见：`versionName` 与启动日志都同时给出 App 版本与内嵌 DSH 版本
 
-**注意：不需要 Gradle。** 本项目用 `aapt2 → javac → D8 → zipalign → apksigner`（D8 而非 dx：Shizuku 的库用了 invokedynamic，dx 编不了）手工打包。
+**Android 侧补齐的能力**
 
-### 三步构建
+- **文件选择**：WebView 的 `<input type=file>` 接系统选择器，结果回传给页面（不回传会永久卡住）
+- **文件分享**：把会话产出的文件"用其他应用打开"，走系统选择器
+- **设备控制**：截屏 / 点按 / 滑动 / 输入 / OCR / 启动应用，三条通道按需降级（见第 5 节）
+- **语音输入**：本机 sherpa-onnx + SenseVoiceSmall，不联网
+- **外观定制**：启动控制台配色与背景图读 `/sdcard/DSH/launcher/theme.conf`，不用重新打包
+- **诊断口**：本机只读状态页，用于排查运行时与插件状态
+- **自更新**：可选，从 Release 下载新 APK
 
-```bash
-# 1. 干净安装 DSH（拉 npm 包到 bionic-dsh/）
-bash scripts/install-dsh.sh
+**工程适配**
 
-# 2. 组装内嵌运行时（Termux bionic 二进制 + DSH + 补丁）
-bash scripts/stage-bionic-assets.sh
-
-# 3. 出 APK
-bash scripts/build-app.sh
-```
-
-产物：`DSH-Android.apk`，用 `keystore.jks` 签名（脚本首次运行会生成，**请妥善保管，丢了就无法覆盖升级**）。
-
-### 版本号只有一个来源
-
-版本号只有一处定义：仓库根目录的 **`VERSION`** 文件。构建脚本、APK 文件名、
-`AndroidManifest.xml` 和文档都从它读，不在两处各写一遍。
-
-```
-APP_VERSION=1.0.24           本项目版本（对应 Git tag v1.0.24）
-APP_VERSION_CODE=10024       Android versionCode（= 1*10000 + 0*100 + 24；清单里也要改，aapt2 的 --version-code 只在清单没写时生效）
-DSH_VERSION=0.2.1-rc.2       内嵌的 DeepSeek Harness 版本
-```
-
-APK 的 `versionName` 把两层都带上：**`1.0.24+dsh.0.2.1-rc.2`**，
-产物名为 `DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk`。
-应用启动日志里也会打一行 `versions: app … · dsh …`——报 bug 时看这行就知道是哪一层的版本。
-
-**校验下载物真伪**（签名证书指纹随发布版固定）：
-
-```bash
-apksigner verify --print-certs DSH-Android-v1.0.24-dsh0.2.1-rc.2.apk | grep "SHA-256 digest"
-```
-
-⚠️ **装过官方 APK 的人无法用自己构建的 APK 覆盖升级**——签名不同，Android 会拒绝安装，
-必须先卸载（会清空应用数据）。想自己构建长期使用，请从第一次就用你自己的 keystore。
-
-### 给内嵌负载打补丁
-
-DSH 是为 Linux/macOS 写的，在 Android 上有若干必须处理的地方（硬链接、seccomp、原生模块……）。
-这些改动以补丁形式维护：
-
-```bash
-bash patches/apply-payload-patches.sh <runtime 目录>
-```
-
-每个补丁都可重复执行（按锚点字符串匹配，已打过会跳过）。详见 [patches/README.md](patches/README.md)。
+- `patches/` 里维护十余处针对 bionic 与 Android 沙箱的负载补丁（硬链接、flock、目录 fsync、原生模块加载等），可重复执行、锚点失配会报错而不是静默改错
+- `scripts/check-tag.sh` 做发布前的机械校验（tag、提交、工作区、远端一致性）
 
 ---
 
-## 架构
+## 3. 产品截图
+
+启动时的原生控制台（解包与连接进度）：
+
+![启动控制台](docs/images/01-splash.jpg)
+
+侧栏：会话、插件、自动化任务、工作区：
+
+![侧栏](docs/images/02-sidebar.jpg)
+
+首页（工作模式）：
+
+![首页-工作模式](docs/images/03-home-work-mode.jpg)
+
+首页（对话模式）：
+
+![首页-对话模式](docs/images/04-home-chat-mode.jpg)
+
+---
+
+## 4. 技术架构
 
 ```
 ┌─────────────────────────────────────────────────────────┐
 │ MainActivity                                            │
-│  ├─ 日志面板 / 中文控制按钮 / WebView 宿主              │
-│  ├─ LauncherTheme   控制台配色 + 背景图（读 /sdcard 配置）│
-│  ├─ onShowFileChooser → 系统选择器 → 本地暂存 → 页面    │
-│  └─ onConsoleMessage → 浏览器控制台写入应用日志         │
+│  ├─ 日志面板 / 控制按钮 / WebView 宿主                  │
+│  ├─ LauncherTheme    控制台配色 + 背景图（读 /sdcard）  │
+│  ├─ onShowFileChooser → 系统选择器 → 暂存 → 回传页面    │
+│  └─ onConsoleMessage → 浏览器控制台并入应用日志         │
 ├─────────────────────────────────────────────────────────┤
 │ NodeServer（前台服务）                                  │
-│  ├─ prepare()      解包负载（改名挪走旧树，绝不原地删） │
+│  ├─ prepare()        解包负载（旧树改名挪走）           │
 │  ├─ prepareProfile() 建立 profile 的 node_modules 视图  │
-│  ├─ 启动 dsh web，镜像 stdout/stderr 到 /sdcard 日志    │
+│  ├─ 拉起 dsh web，stdout/stderr 镜像到 /sdcard 日志     │
+│  ├─ restoreUserState() / backupUserState() 凭据与 profile 镜像 │
 │  └─ 环境变量：PATH / HOME / TMPDIR / LD_LIBRARY_PATH …  │
 ├─────────────────────────────────────────────────────────┤
-│ TarExtractor   手写 tar 解析（PAX / GNU 长名 / 断点）   │
-│ DeviceServer   127.0.0.1 设备控制（su 通道，参数白名单）│
-│ DiagnosticServer  只读状态口（应用内）                  │
-│ SelfUpdater / UpdateProvider  自更新（可选）            │
+│ 设备与文件桥                                            │
+│  ├─ DeviceServer / DeviceShell   127.0.0.1 设备控制     │
+│  ├─ DshAccessibilityService      无障碍手势与读屏       │
+│  ├─ ScreenProjection             MediaProjection 截屏   │
+│  ├─ FileBridge / SessionFilesBridge  会话产出文件       │
+│  ├─ SpeechBridge                 ASR（sherpa-onnx）     │
+│  └─ DiagnosticServer             只读状态口             │
+├─────────────────────────────────────────────────────────┤
+│ TarExtractor   手写 tar 解析（PAX / GNU 长名）          │
+│ SelfUpdater / UpdateProvider   可选自更新               │
+│ RuntimeProbe / WebContract     运行时与页面契约检查     │
 └─────────────────────────────────────────────────────────┘
-          ↓ 内嵌负载（assets/runtime.tar.gz）
-   usr/bin/{node,bash,rg,cat,ls,cp,…}   bionic 二进制
-   dsh/node_modules/@deepseek-ai/…      DSH 及插件
+          ↓ 内嵌负载 assets/runtime.tar.gz
+   usr/bin/{node,bash,rg,…}        bionic 二进制
+   dsh/node_modules/@deepseek-ai/… 上游 DSH 及依赖
+   dsh/node_modules/<第三方插件>    见第 13 节
 ```
 
-### 启动流程
-
-1. 解包 `assets/runtime.tar.gz` 到 `files/runtime/`（约 600 MB，解压后）
-2. 建立 `$DSH_HOME/profiles/web/node_modules`（真目录 + 符号链接视图）
-3. 侧载 `/sdcard/DSH/plugins/*.tgz`（可选插件）
-4. 启动 `node dsh/lib/bin.js web --port 3220`
-5. 轮询页面直到客户端插件图注入完成，再把 WebView 挂上去
+**启动流程**：解包负载 → 建立 profile 的 `node_modules` 视图 → 侧载 `/sdcard/DSH/plugins/*.tgz` → 拉起 `dsh web` → 轮询页面直到客户端插件图注入完成 → 挂上 WebView。
 
 ---
 
-## 关键设计决策
+## 5. Android 设备控制能力
 
-### 为什么是 bionic，不是 glibc 或 musl
-
-Android 应用的 seccomp 过滤器会杀掉一切在启动时注册 `rseq` 的运行时：
-
-| 运行时 | 结果 |
-|---|---|
-| glibc（静态 / 动态） | `exit=159`（128+SIGSYS），**完全无法启动** |
-| musl | `--version` 能跑，一执行 JS 就 159 |
-| **bionic（Termux 构建）** | ✅ 一切正常 |
-
-所以内嵌运行时全部来自 Termux 的 bionic 构建。这是本项目最核心的一条结论。
-
-### 为什么 targetSdk 是 28
-
-Android 10+ 的 W^X 策略禁止应用执行自己写出来的文件——而本方案正是"把二进制解包到应用目录再执行"。
-`targetSdk ≤ 28` 是唯一能绕开该策略的合法方式（无需 root）。
-
-**代价**：无法上架 Google Play（其对 targetSdk 有下限要求）。这是本方案与生俱来的取舍，不是可以修的 bug。
-
-### 为什么清场用"改名挪走"而不是删除
-
-升级时负载会被整个替换。旧树里可能有 root 拥有的文件（早期实验留下的），
-应用既改不动也删不掉——原地删除会静默失败，然后解包卡在某个文件上报 `EACCES`。
-
-**重命名只需要父目录的写权限**，所以先把旧树 `rename` 到 `runtime.stale-<时间戳>`，
-再删除（删不掉也无所谓），解包面对的永远是空目录。
-
-### 为什么不用续传
-
-曾经实现过断点续传（记录条目号 + 偏移量）。但检查点只对**写出它的那份压缩包**有效——
-换一个包再续传，读到的是垃圾，且会在同一个文件上反复失败。
-
-**现在是每次从空树重新解包**（约 6 秒）。省 6 秒换来一堆脏状态，不划算。
-
----
-
-## 与其它移动端方案的关系
-
-安卓上跑 dsh 目前有两条路，各有代价。说清代价比互相贴标签有用 —— 它们不是谁替代谁，
-而是把成本记在了不同的账上。
-
-|  | 容器派（proot + 完整 glibc rootfs） | 本项目（Termux bionic） |
-|---|---|---|
-| **做法** | proot/proroot + 完整发行版 rootfs | 用 Termux 的包在 Android bionic 上裸跑 |
-| **装机** | 装 APK 就完事 | 装 APK 就完事（本项目已经打好包） |
-| **环境** | 完整 Ubuntu，`apt` 随便用，原生模块直接能跑 | 需要为 bionic **逐个打补丁/重编** |
-| **运行时开销** | 容器层（proroot 已无 ptrace 开销） | 无容器层，理论最快 |
-| **装新东西** | `apt install` | 自己编 bionic 版，或折进负载 |
-| **体积** | 一个完整发行版 | 只带用得到的那几个二进制 |
-| **沙箱** | 两边都受限 | 两边都受限 |
-| **跟着上游升级** | 换 rootfs / 重装包，**几乎零成本** | **每次上游改动都要重打一遍补丁** |
-
-### 诚实的取舍
-
-**本项目把成本从"运行时"挪到了"维护"。** 负载里现在有十几处补丁（`patches/apply-payload-patches.sh`），
-每一处都对应一个 bionic 或应用沙箱的差异：`flock` 不可用、`link()` 被拒、目录 `fsync` 到根、
-glibc 原生模块加载失败、`dx` 静默丢类等等。**这些补丁是持续成本**：上游一旦改动相关代码，
-就要重新定位、重新打、重新验（`docs/PITFALLS.md` 与那套发布前校验就是为此存在）。
-
-**如果目标是长期紧跟上游**，容器派在这种场景下更省事；
-**如果目标是体积小、启动快、不依赖 root**，本项目更合适。
-
-### 设备能力：零安装优先，Shizuku 次之，root 最后
-
-`screencap` / `input` 这类命令只有 shell 或 root 能调用，普通应用调不了。应用里的 `DeviceShell`
-**按操作类型**选后端，而不是全局只有一条通道：
-
-```
-capture  → Backend.capture()            MediaProjection（投屏）| screencap（Shizuku / su）
-input    → Backend.tap/swipe/key/text   无障碍 dispatchGesture / ACTION_SET_TEXT | input（Shizuku / su）
-shell    → Backend.exec()               任意命令（只有 Shizuku / su 能做，无障碍做不到）
-```
-
-优先级**按"用户要付出多少"排**，门槛最低的在前：
+`screencap` / `input` 这类命令普通应用调不到。`DeviceShell` **按操作类型**选后端，而不是全局一条通道：
 
 | 顺序 | 通道 | 用户要做什么 | 能做什么 |
 |---|---|---|---|
-| 1 | **无障碍 + 投屏** | 设置里开无障碍 + 授权一次投屏 | 点按 ✓ 滑动 ✓ 输入 ✓ 读界面 ✓ 截图 ✓ |
-| 2 | **Shizuku** | 装 Shizuku，点一次允许 | 同上 + 任意 shell 命令 |
+| 1 | **无障碍 + 投屏** | 开无障碍，授权一次投屏 | 点按 ✓ 滑动 ✓ 输入 ✓ 读界面 ✓ 截图 ✓ |
+| 2 | **Shizuku** | 装 Shizuku，允许一次 | 同上 + 任意 shell 命令 |
 | 3 | **root** | 已有 root | 全部 |
-| — | 都没有 | — | 返回 `NO_PRIVILEGE`，并给出上面三条的具体开启路径 |
+| — | 都没有 | — | 返回 `NO_PRIVILEGE`，并列出上面三条路径 |
 
-状态行一眼可见**每类操作各自走了哪条通道**：
+- **投屏授权在进程重启后失效**（系统单次令牌语义），重新授权即可
+- **无障碍做不了截图**，所以 capture 第一顺位是 MediaProjection
+- 未授权**不会静默失败**，错误里直接给出四条开启路径
+- 三条通道实现同一个 `Backend` 接口，加通道只加一个类加一行路由
 
-```
-device: capture=MediaProjection | input=accessibility | shell=su | ui=accessibility
-```
-
-几个实现上的点：
-
-- **投屏授权在进程重启后失效**（系统的单次令牌语义），重新授权一次即可；控制台「投屏」那行会显示是否有效
-- **无障碍做不了截图**，所以 capture 这条路第一顺位是 MediaProjection，不是无障碍
-- 未授权时**不会静默失败**：错误信息里直接列出「开启无障碍 / 授权投屏 / 装 Shizuku / 用 root」四条路径
-- 三条通道都是同一个 `Backend` 接口的实现，加新通道只加一个类 + 路由表一行，上层与插件不动
-
-## 为什么不用 Termux
-
-Termux 路线（Termux + proot-distro）能跑任何 Linux 程序，代价是：
-
-1. 用户得先装 Termux、换源、装发行版、装 Node——**门槛高到普通人过不去**
-2. proot 是用户态系统调用翻译，I/O 明显变慢
-3. 依赖用户在 Termux 里手工维护环境
-
-本项目把整个运行时**内嵌进 APK**，用户只需要装一个包。
-
-付出的是：必须解包后执行（因而 `targetSdk` 只能是 28）、必须只依赖 bionic 二进制、
-以及**成堆的平台坑**——全部记录在 [docs/PITFALLS.md](docs/PITFALLS.md)。
+详见 [docs/SHIZUKU.md](docs/SHIZUKU.md)。
 
 ---
 
-## 常见问题
+## 6. 安装与使用
 
-**Q：为什么 `targetSdk` 是 28？能不能改？**
-不能。Android 10+ 的 W^X 禁止应用执行自己写出来的文件，而本方案正是"解包到应用目录再执行"。
-`targetSdk ≤ 28` 是唯一合法绕开方式。代价是无法上架 Google Play。
+从 Releases 下载 APK 直接安装（需允许「安装未知来源应用」）。
 
-**Q：为什么 APK 这么大？**
-内嵌了完整的 Node.js（45 MB）+ DSH 及其依赖包 + 一批 coreutils。
-解压后约 600 MB，所以首次启动要解包几秒。
-
-**Q：能不能支持 iOS？**
-不能。iOS 不允许 fork/exec，也不允许执行动态生成的代码，本方案的前提不成立。
-
-**Q：为什么图片能看，但某些图片处理功能不可用？**
-原生图像库（`sharp` / libvips）没有 Android 版本，本项目改用纯 JS 解析图片头，
-并在需要缩放时直接发送原图（视觉接口单张上限 32 MiB，够用）。
-真正的图像编辑（裁切、滤镜、格式转换）在本环境下不可用。
-
-**Q：插件装在哪里？升级会丢吗？**
-装在 `files/home/.dsh/profiles/web/node_modules`（**真目录**，位于用户数据区）。
-运行时的包用符号链接挂进去。这样升级替换运行时时，你的插件不受影响。
-
-**Q：怎么装第三方插件？**
-把 npm tarball 丢进 `/sdcard/DSH/plugins/`，重启应用即自动安装。
-注意检查插件许可——**有些插件禁止商用或不许再分发**（见 [THIRD-PARTY.md](THIRD-PARTY.md)）。
-
-**Q：记忆插件是内置的吗？**
-不是。记忆引擎是独立项目，与本 App 分开发布。需要时按它自己的说明装进 `/sdcard/DSH/plugins/`。
+- 首次启动会解包运行时，约 6 秒
+- 数据放在应用私有目录：`files/home/.dsh/`（会话、附件、凭据）与 `files/runtime/`（运行时）
+- 升级安装不丢数据；**装过官方 APK 的机器无法用自建 APK 覆盖**（签名不同，需先卸载，会清空数据）
+- 插件放在 `/sdcard/DSH/plugins/*.tgz`，重启应用即装入
+- 启动控制台外观：编辑 `/sdcard/DSH/launcher/theme.conf`，下次启动生效（见 [docs/APPEARANCE.md](docs/APPEARANCE.md)）
 
 ---
 
-## 关于凭据镜像（安全取舍）
+## 7. 插件与扩展
 
-应用会把 `.credentials.yaml` 镜像到 `/sdcard/DSH/.dsh-state/`，这样**卸载重装后不必重填 API Key**。
+DSH 的插件机制原样可用。两条入口：
 
-代价：那份镜像位于共享存储，其他持有存储权限的应用可以读到。
-（另外那行 `chmod 600` 在 FUSE 上是装饰性的 —— 展示的模式不是访问控制。）
+1. **侧载**：把 npm tarball 丢进 `/sdcard/DSH/plugins/`，重启应用
+2. **第三方插件市场**：App 内「插件」页，走上游的插件机制
 
-**要真的关掉，得留一个开关文件**（每次启动都会重建镜像，所以只删目录是没用的，
-下一次启动就又回来了）：
+插件装在 `files/home/.dsh/profiles/web/node_modules`（**真目录**，位于用户数据区）；运行时包用符号链接挂进去，所以替换运行时不影响已装插件。
+
+**关于记忆能力**：记忆系统（`tan-memory` / `dsh-memory`）是**与本 App 分离的独立项目**，不属于 App 内置功能，也不随 APK 分发。需要时按它自己的说明打成一个 tgz 放进 `/sdcard/DSH/plugins/` 即可接入。
+
+装任何插件前请先确认它的许可——**部分插件禁止商用或不许再分发**。
+
+---
+
+## 8. 开发环境与构建
+
+**前置**
+
+- Linux 构建机（x86_64 / aarch64）
+- JDK 21
+- `android-sdk/build-tools/29.0.3`（`aapt2` / `zipalign` / `apksigner`）
+- **D8**（R8 发行包里的 `r8.jar`；dx 编不了 Shizuku 的 invokedynamic）
+- Android platform jar（**API 30**）
+- Node.js（`install-dsh.sh` 拉包用）
+- Termux 的 bionic 产物（作为运行时来源，路径用 `TERMUX_PREFIX` 指定）
+
+**不需要 Gradle**：构建是 `aapt2 → javac → D8 → zipalign → apksigner` 的手工流水线。
+
+```bash
+bash scripts/install-dsh.sh            # 1. 拉 @deepseek-ai/dsh 到 bionic-dsh/
+bash scripts/fetch-sherpa.sh           # 2. 取语音运行时（app/libs、app/jni/lib）
+bash patches/apply-payload-patches.sh  # 3. 给负载打 Android 适配补丁
+bash scripts/stage-bionic-assets.sh    # 4. 组装内嵌运行时到 app/asset-stage/
+bash scripts/build-app.sh              # 5. 出 APK（首次生成 keystore.jks）
+bash scripts/check-tag.sh              # 发布前机械校验
+```
+
+- 版本号只有一个来源：仓库根目录 **`VERSION`**（`APP_VERSION` / `APP_VERSION_CODE` / `DSH_VERSION`），脚本、manifest、APK 名与日志都从它读
+- 签名：`scripts/build-app.sh` 首次运行生成 `keystore.jks` 与密码文件，**仓库不提交**（`.gitignore` 已排除）；丢了就无法覆盖升级
+- `app/libs/*.jar`、`app/jni/lib/` 是 `fetch-sherpa.sh` 解出的预编译依赖，同样不提交
+
+> ⚠️ **构建可复现性的已知缺口**：`install-dsh.sh` 只安装 `@deepseek-ai/dsh`，**不会**安装载荷里实际存在的两个第三方插件（`dsh-screen-operate`、`dsh-web-mobile`，见第 13 节）。按当前脚本构建出的载荷不含这两个插件，需要自行把它们装入 `bionic-dsh/node_modules` 才能与已发布 APK 对齐。版本与来源见第 13 节。
+
+---
+
+## 9. 技术设计与平台适配
+
+### 为什么是 bionic，不是 glibc 或 musl
+
+Android 的 seccomp 过滤器会杀掉一切在启动时注册 `rseq` 的运行时：
+
+| 运行时 | 结果 |
+|---|---|
+| glibc（静态/动态） | `exit=159`（128+SIGSYS），完全无法启动 |
+| musl | `--version` 能跑，执行 JS 立刻 159 |
+| **bionic（Termux 构建）** | ✅ 正常 |
+
+### 为什么 targetSdk 是 28
+
+Android 10+ 的 W^X 禁止应用执行自己写出来的文件，而本方案正是「解包到应用目录再执行」。`targetSdk ≤ 28` 是唯一无需 root 的合法绕法。代价是无法上架 Google Play——这是方案自带的取舍，不是可修的 bug。
+
+### 为什么清场用「改名挪走」
+
+升级时负载整个替换。旧树里可能有 root 拥有的文件，应用既改不动也删不掉，原地删除会静默失败，然后解包卡在某个文件上报 `EACCES`。重命名只需要父目录的写权限。
+
+### 为什么不做续传
+
+检查点只对写出它的那份压缩包有效；换一个包续传读到的是垃圾，且会在同一文件上反复失败。现在每次从空树重新解包（约 6 秒）。
+
+### 平台坑清单
+
+**这是本项目最有价值的部分**，完整版见 **[docs/PITFALLS.md](docs/PITFALLS.md)**（含现象、根因、验证方式与修法）：
+
+- glibc / musl / bionic 的 seccomp 差异（含 `tsys.bin` 系统调用排查工具）
+- `flock` 不被支持 → 单进程环境下的正确降级
+- `link()` 被拒 → 原子发布必须用「锁 + rename」，不能用 `copyFile`
+- 目录 `fsync` 一路 sync 到根 → `EACCES`
+- `sharp` 等原生图像库无法加载 → 纯 JS 头部解析替代
+- WebView 默认不处理 `<input type=file>`，且必须回传结果否则永久卡住
+- 老 WebView 内核（< Chrome 100）缺 `Promise.withResolvers` / `AbortSignal.any`，客户端在 import 阶段就死 → 注入内联 polyfill
+- `dx` 会静默丢弃含新版 API 引用的整个类（编译成功 ≠ 代码进包）
+- 客户端插件图为空 → 页面只有 3709 字节
+
+### 与其它移动端方案的关系
+
+|  | 容器派（proot + glibc rootfs） | 本项目（Termux bionic） |
+|---|---|---|
+| 做法 | proot + 完整发行版 | bionic 二进制裸跑 |
+| 装新东西 | `apt install` | 自己编 bionic 版或折进负载 |
+| 体积 | 一整个发行版 | 只带用得到的二进制 |
+| 跟上游升级 | 换 rootfs，成本低 | **每次上游改动都要重打补丁** |
+
+**本项目把成本从「运行时」挪到了「维护」**：负载里有十余处补丁，上游一改就要重新定位、重打、重验。
+
+---
+
+## 10. 已知限制
+
+| 限制 | 说明 |
+|---|---|
+| 无 iOS | iOS 不允许 fork/exec，方案前提不成立 |
+| 无法上架 Play | 见 targetSdk 28 |
+| APK 很大 | 约 234 MB（内嵌整个 Node 运行时，解压后约 600 MB） |
+| 原生模块 | 任何依赖预编译 `.node` 的 npm 包都没有 Android 版本 |
+| 首次启动慢 | 解包约 6 秒（一次性） |
+| 只在单台设备验证 | 目前仅在 Android 17 设备上跑通 |
+| 构建不可完全复现 | 见第 8 节的缺口：两个第三方插件不由脚本安装 |
+| 补丁是持续成本 | 上游改动相关代码后需重新适配 |
+
+---
+
+## 11. 安全与隐私
+
+**凭据镜像（重要）**
+
+应用会把三个文件镜像到共享存储 `/sdcard/DSH/.dsh-state/`，为的是卸载重装后不必重填：
+
+- `.credentials.yaml`（API Key）
+- `profiles/web/cordis.patch.yml`
+- `profiles/web/package.json`
+
+**代价**：该目录在共享存储上，其他持有存储权限的应用可以读到。代码里会尝试 `chmod 600`，但 FUSE 上的模式是装饰性的——展示的模式不是访问控制。
+
+**关闭方式**（镜像每次启动都会重建，只删目录没用）：
 
 ```bash
 mkdir -p /sdcard/DSH/.dsh-state && touch /sdcard/DSH/.dsh-state/NO-BACKUP
 ```
 
-有了这个文件，应用既不镜像也不恢复（`restoreUserState` / `backupUserState` 都会跳过），
-代价是卸载重装后需要重新填 API Key。删掉该文件即恢复镜像行为。
+有该文件时 `backupUserState()` / `restoreUserState()` 都会直接 return，既不镜像也不恢复；代价是重装后需重填 API Key。删掉该文件即恢复。
 
-## 已知限制
+**其它**
 
-| 限制 | 说明 |
-|---|---|
-| **无 iOS** | iOS 不允许 fork/exec，本方案根本性不适用 |
-| **无法上架 Play** | 见上文 targetSdk 28 |
-| **APK 很大** | 约 234 MB（内嵌整个 Node 运行时，解压后约 600 MB） |
-| **原生模块** | 任何依赖预编译 `.node` 的 npm 包都没有 Android 版本，需要自行处理 |
-| **首次启动慢** | 解包约 6 秒（一次性） |
-| **只在单台设备验证** | 目前仅在 Android 17 设备上跑通；其它机型/版本可能有未覆盖的差异 |
+- 管理/设备/诊断服务都只绑 `127.0.0.1`；设备控制有参数白名单
+- 记忆文件与插件都在应用私有目录；只有上面三个被镜像
+- 记忆内容会随系统提示进入模型请求，宿主用远程模型时这部分会离开设备
+- 缺失权限时不静默失败，直接报出开启路径
 
 ---
 
-## 平台坑清单
+## 12. 开源许可
 
-**这一节是本项目最有价值的部分。** 完整版见 [docs/PITFALLS.md](docs/PITFALLS.md)，
-包含每一条的**现象、根因、验证方式和修法**：
+- **本项目的自有代码**（`app/`、`scripts/`、`patches/`、`tools/`、`docs/`）：**MIT**，见 [LICENSE](LICENSE)
+- **内嵌的上游 DSH**（`@deepseek-ai/dsh` 及其依赖，约 568 个包目录）：MIT，版权归上游，**本项目不改变其许可**
+- **内嵌的 Termux 二进制**：各自许可，含 **GPL** 组件（coreutils、bash、busybox）；把 GPL 二进制打进 APK 属于分发，需提供对应源码（Termux 构建版本，不是上游原始版本）
 
-- glibc / musl / bionic 的 seccomp 差异（含 `tsys.bin` 系统调用排查工具）
-- `flock` 不被支持 → 单进程环境下的正确降级
-- `link()` 被拒 → 原子发布必须用「锁 + rename」，**不能用 copyFile**
-- 目录 `fsync` 一路 sync 到根 → `EACCES`
-- `sharp` 等原生图像库无法加载 → 纯 JS 头部解析替代
-- WebView 默认不处理 `<input type=file>`（且必须回传结果，否则永久卡住）
-- 老 WebView 内核（< Chrome 100）缺 `Promise.withResolvers` / `AbortSignal.any` 等新 API，客户端在 import 阶段就死，页面永远停在「重新连接中」→ 注入内联 polyfill
-- `dx` 会**静默丢弃**含新版 API 引用的整个类（编译成功 ≠ 代码进包）
-- 客户端插件图为空 → 页面只有 3709 字节
+`LICENSE` 只覆盖本项目自有代码，**不覆盖**内嵌的第三方组件与第三方插件。
 
 ---
 
-## 许可
+## 13. 第三方声明
 
-- **本项目代码**（`app/`、`scripts/`、`patches/`、`tools/`）：**MIT**，见 [LICENSE](LICENSE)
-- **内嵌的 DSH**：MIT（`@deepseek-ai/dsh` 及其依赖，`node_modules` 下约 568 个包目录）
-- **内嵌的 Termux 二进制**：各自许可证，含 **GPL** 组件（coreutils、bash、busybox）
-- 第三方清单与义务见 [THIRD-PARTY.md](THIRD-PARTY.md)；APK 内的全文声明见
-  `THIRD-PARTY-NOTICES.md`（随载荷打包，装好后在
-  `files/runtime/THIRD-PARTY-NOTICES.md`，诊断页 `http://127.0.0.1:3097/` 也会打出来）
+完整清单与义务见 [THIRD-PARTY.md](THIRD-PARTY.md)；随载荷进包的全文声明在 `payload/THIRD-PARTY-NOTICES.md`（装好后位于 `files/runtime/THIRD-PARTY-NOTICES.md`，诊断页 `http://127.0.0.1:3097/` 也会打印）。
 
-### 仓库和 APK 是两件事
+**APK 载荷里实际包含的插件**（源码不在本仓库）：
 
-**本仓库不含任何第三方插件源码。** `app/`、`patches/`、`scripts/`、`tools/` 只有本项目自己的 MIT 代码；插件不提交进仓库。
+| 插件 | 版本 | 许可 | 说明 |
+|---|---|---|---|
+| `dsh-screen-operate` | 0.1.5 | **未声明** | 本机识屏与操作，App 的核心功能之一。`package.json` 无 `license` 字段，包内无 `LICENSE`。0.1.4 基线来自上游分发的 APK 载荷，从未以源码形式公开 |
+| `dsh-web-mobile` | 3.0.5 | **MIT** | 手机端界面布局（作者 mexiaosh）。MIT 全文随包 |
+| `dsh-deephand-preview` | 0.3.3 | 本项目自有 | 侧栏文件预览与会话产出文件面板。**源码不在本仓库**，以预打包 tgz 形式放在 `app/assets/plugins/` |
+| `dsh-speech-sherpa` | 0.1.1 | 本项目自有 | 本机语音识别（sherpa-onnx + SenseVoiceSmall）。源码在 `plugins/dsh-speech-sherpa/`，其 `package.json` 未声明 `license` 字段 |
 
-**但发布的 APK 里带着插件**，它们随载荷（`assets/runtime.tar.gz`）打进包，源码不在本仓库：
+> ⚠️ **`dsh-screen-operate` 的许可状态是「未确认」，不是「已获授权」。**
+> 本仓库与源码中都没有作者许可或授权文件，也没有许可声明。因此：
+> - 本项目**不对它声明 MIT**，也不把它纳入 `LICENSE` 覆盖范围；
+> - 随 APK 原样分发**不构成对第三方的再分发授权**；
+> - 若要把它单独使用或再分发，需自行联系作者；
+> - **公开发布包含它的 APK 之前，必须先取得作者许可，或把它从载荷中移除。**
 
-| APK 内的插件 | 许可 | 作用 |
-|---|---|---|
-| `dsh-screen-operate` 0.1.5 | **未声明** | 本机识屏与操作，核心功能。0.1.4 基线来自[上游仓库](https://github.com/yhm080315-sudo/dsh-android)分发的 APK 载荷，从未以源码公开；`package.json` 没有 `license` 字段，包内也没有 `LICENSE` |
-| `dsh-web-mobile` 3.0.5 | **MIT**（作者 mexiaosh） | 手机端界面适配：把 Web UI 在竖屏/窄屏上排成可用布局。已随附 MIT 全文 |
-| `dsh-deephand-preview` 0.3.3 | 本项目自有 | 侧栏文件预览与会话产出文件面板 |
-| `dsh-speech-sherpa` 0.1.1 | 本项目自有 | 本机语音识别（sherpa-onnx + SenseVoiceSmall） |
-
-⚠️ **`dsh-screen-operate` 的来源与许可均未确认**（不在 npm 上，包内无 `LICENSE`）。
-再分发无许可声明的代码不构成授权，**发布带它的 APK 前必须先取得作者许可，或把它从载荷中移除**。
-`THIRD-PARTY-NOTICES.md` 第 1.1 节对此有同样的说明。
-
-早期 APK 还曾带过 `dsh-skin-whale-fantasy`（`CC-BY-NC-SA-4.0`，禁止商用且具传染性，不能随包分发）
-与 `dsh-boot-animation`、`dsh-pro-mode-splash`，现已移除。升级安装时应用会清掉 profile 配置里遗留的对应行 ——
-留着会让 Loader 因「引用了不存在的插件」启动失败。
+早期版本还曾带过 `dsh-skin-whale-fantasy`（`CC-BY-NC-SA-4.0`，禁止商用且具传染性，不能随包分发）、`dsh-boot-animation`、`dsh-pro-mode-splash`，现已从载荷移除；升级时应用会清掉 profile 配置里遗留的对应行。
 
 ---
 
-## 致谢
+## 14. 致谢
 
-- [dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）—— **本项目的上游**：
-  最初的 DSH-for-Android 打包方案，早期版本也在该仓库发布；APK 里的 `dsh-screen-operate`
-  0.1.4 基线同样源自它分发的载荷
-- [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) —— 被移植的本体
-- [Termux](https://termux.dev) —— 提供了唯一能在 Android 应用沙箱里存活的 bionic 运行时
+- [DeepSeek Harness](https://www.npmjs.com/package/@deepseek-ai/dsh) —— 被移植的上游本体（MIT）
+- [Termux](https://termux.dev) —— 提供了唯一能在 Android 应用沙箱内存活的 bionic 运行时
+- [dsh-android](https://github.com/yhm080315-sudo/dsh-android)（MIT）—— 本项目的上游：最初的 DSH-for-Android 打包方案，早期版本也在该仓库发布；`dsh-screen-operate` 0.1.4 基线同样源自它分发的载荷
 - [dsh-web-mobile](https://www.npmjs.com/package/dsh-web-mobile)（作者 mexiaosh，MIT）—— 手机端界面适配
 - [Shizuku](https://shizuku.rikka.app)（Apache-2.0）—— 免 root 的 shell 通道
-- [xAI grok-build](https://github.com/xai-org/grok-build)、[PhoneBuddy SDK](https://github.com/APUS-AI-Lab/PhoneBuddySDK) —— 移动端 agent 引擎的另一条路线（纯 Rust、零子进程），本项目的取舍与它们正相反，值得对比阅读
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) —— 本机语音识别运行时
+- [xAI grok-build](https://github.com/xai-org/grok-build)、[PhoneBuddy SDK](https://github.com/APUS-AI-Lab/PhoneBuddySDK) —— 移动端 agent 引擎的另一条路线（纯 Rust、零子进程），取舍与本项目相反，值得对比阅读
